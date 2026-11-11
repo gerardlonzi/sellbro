@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from "react";
-import { View, Pressable, StyleSheet, ScrollView, Dimensions, NativeSyntheticEvent, NativeScrollEvent, ActivityIndicator } from "react-native";
+import { View, Pressable, StyleSheet, ScrollView, Dimensions, NativeSyntheticEvent, NativeScrollEvent, ActivityIndicator, Animated, Easing } from "react-native";
 import { Text } from "@/components/Texte";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -61,16 +61,19 @@ export default function OnboardingSlides() {
       <ScrollView ref={scrollRef} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={surScroll}>
         {SLIDES.map((slide, i) => (
           <View key={slide.titreCle} style={[styles.slide, { width: LARGEUR }]}>
-            {i === 0 && <AperçuHorsLigne colors={colors} langue={langue} nomBoutique={nomBoutique} />}
-            {i === 1 && <AperçuStock colors={colors} langue={langue} />}
-            {i === 2 && <AperçuCreances colors={colors} langue={langue} />}
-
-            <Text style={{ fontSize: 21, fontWeight: "700", color: colors.textPrimary, textAlign: "center", marginTop: 28, marginBottom: 10 }}>
-              {t(slide.titreCle as any, langue)}
-            </Text>
-            <Text style={{ fontSize: 14, color: colors.textSecondary, textAlign: "center", lineHeight: 22, paddingHorizontal: 10 }}>
-              {t(slide.descCle as any, langue)}
-            </Text>
+            <SlideAnime actif={indexActif === i} forte={couleursTeinte(slide.teinte).forte}>
+              {i === 0 && <AperçuHorsLigne colors={colors} langue={langue} nomBoutique={nomBoutique} />}
+              {i === 1 && <AperçuStock colors={colors} langue={langue} />}
+              {i === 2 && <AperçuCreances colors={colors} langue={langue} />}
+            </SlideAnime>
+            <TexteAnime actif={indexActif === i}>
+              <Text style={{ fontSize: 26, fontWeight: "800", color: colors.textPrimary, textAlign: "center", marginTop: 36, marginBottom: 10 }}>
+                {t(slide.titreCle as any, langue)}
+              </Text>
+              <Text style={{ fontSize: 16, color: colors.textSecondary, textAlign: "center", lineHeight: 24, paddingHorizontal: 12 }}>
+                {t(slide.descCle as any, langue)}
+              </Text>
+            </TexteAnime>
           </View>
         ))}
       </ScrollView>
@@ -103,7 +106,6 @@ export default function OnboardingSlides() {
         </Pressable>
       </View>
 
-      {/* Dégradé de bas d'écran, dans la teinte de la slide active */}
       <LinearGradient
         colors={[`${teinteActive.forte}00`, `${teinteActive.forte}22`]}
         style={styles.degrade}
@@ -113,7 +115,43 @@ export default function OnboardingSlides() {
   );
 }
 
-// --- Aperçus mockup pour chaque slide ---
+function SlideAnime({ actif, forte, children }: { actif: boolean; forte: string; children: React.ReactNode }) {
+  const entree = useRef(new Animated.Value(0)).current;
+  const flot = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (actif) {
+      entree.setValue(0);
+      Animated.spring(entree, { toValue: 1, friction: 7, tension: 50, useNativeDriver: true }).start();
+    }
+  }, [actif, entree]);
+  useEffect(() => {
+    const b = Animated.loop(Animated.sequence([
+      Animated.timing(flot, { toValue: 1, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(flot, { toValue: 0, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+    ]));
+    b.start();
+    return () => b.stop();
+  }, [flot]);
+  return (
+    <View style={{ width: "100%", alignItems: "center" }}>
+      <Animated.View style={{ position: "absolute", width: 300, height: 300, borderRadius: 150, backgroundColor: forte, opacity: entree.interpolate({ inputRange: [0, 1], outputRange: [0, 0.1] }), transform: [{ scale: flot.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.1] }) }] }} />
+      <Animated.View style={{ width: "100%", alignItems: "center", opacity: entree, transform: [{ scale: entree.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }, { translateY: flot.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }] }}>
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
+
+function TexteAnime({ actif, children }: { actif: boolean; children: React.ReactNode }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (actif) {
+      v.setValue(0);
+      Animated.timing(v, { toValue: 1, duration: 480, delay: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    }
+  }, [actif, v]);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
+}
 
 function CarteTelephone({ colors, children }: any) {
   return (

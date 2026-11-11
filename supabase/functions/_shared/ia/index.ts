@@ -1,17 +1,13 @@
-// Registre des fournisseurs IA + chaîne de BASCULEMENT pilotée par la base.
-//
-// Table `ia_providers` : `actif` (interrupteur), `priorite` (petit = d'abord),
-// `capacites` (vision / audio), modèles et délai par fournisseur. Si un appel
-// échoue (panne, quota, délai, clé invalide, réponse illisible), on passe au
-// suivant AUTOMATIQUEMENT. Couper un fournisseur : update ia_providers set
-// actif=false where id='openai' — sans redéployer ni republier l'app.
+
+
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Capacite, ErreurFournisseur, FournisseurIA } from "./types.ts";
 import { openai } from "./openai.ts";
 import { gemini } from "./gemini.ts";
 import { grok } from "./grok.ts";
+import { groq } from "./groq.ts";
 
-export const REGISTRE_IA: Record<string, FournisseurIA> = { openai, gemini, grok };
+export const REGISTRE_IA: Record<string, FournisseurIA> = { openai, gemini, grok, groq };
 
 export type CandidatIA = { fournisseur: FournisseurIA; cle: string; modele: string; delaiMs: number };
 
@@ -22,7 +18,6 @@ export async function chaineIA(admin: SupabaseClient, capacite: Capacite): Promi
     .eq("actif", true)
     .order("priorite", { ascending: true });
 
-  // Migration pas encore appliquée : comportement historique (OpenAI seul).
   const lignes: any[] = error || !data ? [{ id: "openai", capacites: ["vision", "audio"] }] : data;
 
   const chaine: CandidatIA[] = [];
@@ -33,7 +28,7 @@ export async function chaineIA(admin: SupabaseClient, capacite: Capacite): Promi
     if (capacite === "vision" && !f.analyserImage) continue;
     if (capacite === "audio" && !f.transcrire) continue;
     const cle = Deno.env.get(f.secretEnv);
-    if (!cle) continue; // pas de clé posée = fournisseur inutilisable
+    if (!cle) continue;
     const modele = capacite === "vision"
       ? (l.modele_vision ?? f.modeleVisionDefaut ?? "")
       : (l.modele_audio ?? f.modeleAudioDefaut ?? "");
@@ -43,7 +38,7 @@ export async function chaineIA(admin: SupabaseClient, capacite: Capacite): Promi
         modele,
         delaiMs: Number(l.delai_ms) > 0
           ? Number(l.delai_ms)
-          : 60000
+          : 25000
       });  }
   return chaine;
 }
@@ -52,9 +47,6 @@ export type ResultatChaine<T> =
   | { ok: true; valeur: T; fournisseur: string; essais: string[] }
   | { ok: false; essais: string[]; aucun: boolean };
 
-// Essaie chaque candidat dans l'ordre jusqu'au premier succès. `traiter`
-// reçoit le candidat et peut lever une erreur (y compris « réponse illisible »)
-// pour forcer le passage au suivant. Chaque tentative est journalisée.
 export async function executerAvecBasculement<T>(
   admin: SupabaseClient,
   userId: string,
@@ -79,7 +71,6 @@ export async function executerAvecBasculement<T>(
   return { ok: false, essais, aucun: chaine.length === 0 };
 }
 
-// Journal best-effort (ne doit JAMAIS faire échouer la requête).
 function journaliser(admin: SupabaseClient, userId: string, capacite: string, fournisseur: string, ok: boolean, dureeMs: number, erreur: string | null) {
   admin.from("ia_appels_log")
     .insert({ user_id: userId, capacite, fournisseur, ok, duree_ms: dureeMs, erreur })

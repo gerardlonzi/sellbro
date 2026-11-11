@@ -1,14 +1,5 @@
-// Écran « Passer à Pro » — paiement via le CHECKOUT HÉBERGÉ SasPay.
-//
-// L'app ne collecte AUCUNE donnée de paiement (ni numéro Mobile Money, ni
-// réseau) : l'utilisateur est renvoyé vers la page de paiement sécurisée
-// SasPay (navigateur), qui gère le choix du réseau et la confirmation.
-//
-// Flux : bouton → create-saspay-checkout (Edge Function) → checkout_url
-//        ouverte dans le navigateur → le statut arrive via Supabase Realtime
-//        (payment_transactions, mis à jour par le webhook SasPay — seule
-//        source de vérité). Au retour dans l'app, on propose une vérification
-//        manuelle (verify-payment) si le webhook n'est pas encore arrivé.
+
+
 import { useEffect, useRef, useState } from "react";
 import { View, Pressable, ActivityIndicator, StyleSheet } from "react-native";
 import { Text } from "@/components/Texte";
@@ -35,31 +26,26 @@ export default function Paiement() {
   const { showToast } = useToast();
   const { pays } = usePays();
   const { devise } = useCurrency();
-  // Plan passé en paramètre de route (fiable) ; AsyncStorage ne sert que de repli
-  // (retour depuis le deep link cikap://premium/retour, qui ne porte pas le paramètre).
+
   const { plan: planParam } = useLocalSearchParams<{ plan?: string }>();
 
   const [etape, setEtape] = useState<Etape>("pret");
-  // chargement démarre à true : le checkout est lancé automatiquement au
-  // montage, donc pas de flash du bouton « Réessayer » avant le lancement.
+
   const [chargement, setChargement] = useState(true);
   const [erreurInit, setErreurInit] = useState(false);
   const [messageErreur, setMessageErreur] = useState<string | null>(null);
   const [delaiDepasse, setDelaiDepasse] = useState(false);
   const [transactionId, setTransactionId] = useState<string | null>(null);
-  // Plan + montant confirmés par le serveur : affichés pendant l'attente.
+
   const [recap, setRecap] = useState<{ plan: string; montant: number; devise: string } | null>(null);
 
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Reprise : si une transaction pending récente existe (app fermée pendant
-  // le paiement), on reprend l'écoute au lieu de créer une nouvelle session.
   useEffect(() => {
     (async () => {
       try {
-        // getSession() est LOCAL (instantané) — pas besoin d'un round-trip
-        // réseau ici : le JWT sera de toute façon validé par la fonction.
+
         const { data: { session } } = await supabase.auth.getSession();
         const user = session?.user;
         if (!user) {
@@ -68,8 +54,7 @@ export default function Paiement() {
         }
 
         const ilYa30Min = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-        // Timeout explicite : sans ça, sur réseau lent cette requête pouvait
-        // pendre indéfiniment et bloquer le lancement du checkout.
+
         const { data: enAttente } = await avecTimeout(
           supabase
             .from("payment_transactions")
@@ -83,9 +68,7 @@ export default function Paiement() {
           8000
         );
         if (enAttente) {
-          // Une transaction pending existe (navigateur fermé avant la fin).
-          // On vérifie d'abord son statut RÉEL (le webhook a peut-être
-          // confirmé pendant l'absence)...
+
           const { data: verif } = await avecTimeout(
             supabase.functions.invoke("verify-payment", { body: { transaction_id: enAttente.id } }),
             15000
@@ -100,14 +83,11 @@ export default function Paiement() {
             onEchec();
             return;
           }
-          // ...sinon l'ancienne session SasPay est probablement expirée ou
-          // abandonnée : on en crée une NOUVELLE (sinon le navigateur ne
-          // se rouvrirait jamais et l'écran resterait figé).
         }
-        // « Passer à Premium » ouvre DIRECTEMENT le checkout SasPay.
+
         payer();
       } catch {
-        // Hors ligne : on arrête le spinner et on propose de réessayer.
+
         setChargement(false);
         setErreurInit(true);
       }
@@ -126,7 +106,6 @@ export default function Paiement() {
     }
   }
 
-  // Écoute Realtime du changement de statut de CETTE transaction.
   function ecouter(txId: string) {
     nettoyer();
     setDelaiDepasse(false);
@@ -149,15 +128,12 @@ export default function Paiement() {
       )
       .subscribe();
 
-    // Timeout de sécurité : après quelques minutes, on propose une
-    // vérification manuelle (le webhook est peut-être en retard).
     timerRef.current = setTimeout(() => setDelaiDepasse(true), TIMEOUT_ATTENTE_MS);
   }
 
   async function onSucces() {
     nettoyer();
-    // Passe en Premium (le webhook a mis à jour plan_utilisateur), puis
-    // l'utilisateur est renvoyé vers l'app.
+
     await rafraichirPlan();
     setEtape("succes");
     setTimeout(() => router.replace("/(tabs)/accueil"), 2500);
@@ -168,15 +144,12 @@ export default function Paiement() {
     setEtape("echec");
   }
 
-  // « Passer à Pro » : crée la session de checkout côté serveur puis ouvre
-  // la page de paiement hébergée SasPay dans le navigateur.
   async function payer() {
     setChargement(true);
     setErreurInit(false);
     setMessageErreur(null);
     try {
-      // Plan choisi sur l'écran précédent (starter | premium) — le serveur
-      // facture le prix de CE plan et active CE plan après paiement.
+
       const brut = planParam ?? (await AsyncStorage.getItem("plan_choisi_en_attente"));
       const planChoisi: "starter" | "premium" = brut === "starter" ? "starter" : "premium";
       const { data, error } = await avecTimeout(
@@ -187,11 +160,7 @@ export default function Paiement() {
       );
       if (error || !data?.checkout_url || !data?.transaction_id) {
         console.warn("create-checkout a échoué :", error ?? data);
-        // Sur un non-2xx, supabase-js met le corps dans error.context : la
-        // fonction renvoie la cause exacte ({ error: "SasPay non configuré"
-        // | "plan introuvable" | … }) — on l'affiche pour le diagnostic.
-        // Le serveur renvoie un `code` stable : on le traduit (FR/EN) au lieu
-        // d'afficher un message serveur brut dans une seule langue.
+
         let message = t("paiement_erreur_initiation", langue);
         try {
           const corps = (await (error as any)?.context?.json()) ?? data;
@@ -206,10 +175,6 @@ export default function Paiement() {
         return;
       }
 
-      // Garde-fou : le serveur doit confirmer le plan et le montant facturés.
-      // Une réponse sans `plan_id` (ancienne fonction déployée) ou avec un
-      // autre plan ne doit JAMAIS mener au paiement : l'utilisateur paierait
-      // un montant différent de celui affiché.
       if (data.plan_id !== planChoisi) {
         console.warn("Plan facturé ≠ plan choisi :", { demande: planChoisi, recu: data.plan_id });
         showToast(t("paiement_erreur_plan", langue), "error");
@@ -222,12 +187,8 @@ export default function Paiement() {
       setEtape("attente");
       ecouter(data.transaction_id);
 
-      // Ouvre le checkout SasPay. Sur paiement réussi, la page redirige vers
-      // cikap://premium/retour ce qui ferme le navigateur automatiquement.
       await WebBrowser.openAuthSessionAsync(data.checkout_url, "cikap://premium/retour");
 
-      // Retour dans l'app : le webhook a peut-être déjà confirmé — on force
-      // une vérification immédiate (sinon le Realtime / le bouton prennent le relais).
       verifierSilencieux(data.transaction_id);
     } catch {
       showToast(t("connexion_requise", langue), "error");
@@ -237,7 +198,6 @@ export default function Paiement() {
     }
   }
 
-  // Vérification silencieuse au retour du navigateur (pas de toast si pending).
   async function verifierSilencieux(txId: string) {
     try {
       const { data } = await avecTimeout(
@@ -247,11 +207,9 @@ export default function Paiement() {
       if (data?.status === "success") await onSucces();
       else if (data?.status === "failed" || data?.status === "cancelled") onEchec();
     } catch {
-      // Hors ligne : le Realtime ou le bouton manuel feront foi.
     }
   }
 
-  // Bouton « Vérifier le statut » : secours si le webhook n'est pas arrivé.
   async function verifier() {
     if (!transactionId) return;
     setChargement(true);
@@ -278,12 +236,9 @@ export default function Paiement() {
     nettoyer();
     setTransactionId(null);
     setEtape("pret");
-    // Relance directement un nouveau checkout (sinon l'écran « pret » resterait
-    // vide : il n'a plus de bouton, le lancement est automatique).
+
     payer();
   }
-
-  // ---------- Rendu ----------
 
   if (etape === "succes") {
     return (
@@ -314,9 +269,6 @@ export default function Paiement() {
     );
   }
 
-  // Étape « attente » : MÊME écran que la redirection (une seule page après
-  // « Passer à Pro ») — seul le bouton « Vérifier le statut » apparaît si le
-  // webhook tarde.
   if (etape === "attente") {
     return (
       <View style={[styles.centre, { backgroundColor: colors.background }]}>
@@ -353,9 +305,6 @@ export default function Paiement() {
         <Feather name="arrow-left" size={22} color={colors.textPrimary} />
       </Pressable>
 
-      {/* Lancement automatique du checkout (déclenché au montage) : spinner
-          pendant l'appel. En cas d'échec : le spinner S'ARRÊTE et on affiche
-          l'erreur + un bouton Réessayer. */}
       {chargement ? (
         <>
           <ActivityIndicator size="large" color={colors.accent} />

@@ -1,7 +1,5 @@
 import { schemaMigrations, addColumns, createTable } from "@nozbe/watermelondb/Schema/migrations";
 
-// v5 : ajout de `donnees_supplementaires` (JSON) sur depenses et fournisseurs.
-// v6 : création de `product_aliases` (alias appris par le scanner de factures).
 export const migrations = schemaMigrations({
   migrations: [
     {

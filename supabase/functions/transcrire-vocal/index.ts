@@ -1,12 +1,7 @@
-// Edge Function : transcription vocale (OpenAI) d'une vente dictée.
-//
-// Entrée  : JSON { audioBase64, typeMime? } (envoi en base64, fiable sur React
-//           Native) — l'ancien envoi d'un Blob brut reste accepté.
-// Sortie  : { texte } ou { erreur: <code stable> } traduit côté app (FR/EN).
-// Secret  : OPENAI_API_KEY.
+
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { planEffectifIA } from "../_shared/accesIA.ts";
-import { diagnostiquerIA } from "../_shared/diagnostic.ts";
 import { chaineIA, executerAvecBasculement } from "../_shared/ia/index.ts";
 
 const CORS = {
@@ -40,14 +35,12 @@ Deno.serve(async (req) => {
     const { data: { user } } = await admin.auth.getUser(authHeader?.replace("Bearer ", "") ?? "");
     if (!user) return reponseJson({ erreur: "non_authentifie" }, 401);
 
-    // Corps : JSON base64 (nouveau) ou audio brut (ancien).
     const typeContenu = req.headers.get("content-type") ?? "";
     let octets: Uint8Array;
     let typeMime = "audio/m4a";
     let langue: "fr" | "en" | undefined;
     if (typeContenu.includes("application/json")) {
       const corps = await req.json().catch(() => null);
-      if (corps?.diagnostic === true) return reponseJson({ diagnostic: await diagnostiquerIA(admin, user.id) });
       if (typeof corps?.audioBase64 !== "string" || corps.audioBase64.length < 50) return reponseJson({ erreur: "audio_manquant" }, 400);
       if (corps.audioBase64.length > 8 * 1024 * 1024) return reponseJson({ erreur: "audio_trop_volumineux" }, 413);
       octets = base64VersOctets(corps.audioBase64);
@@ -60,17 +53,18 @@ Deno.serve(async (req) => {
     }
 
     const { planId, quotaVocal } = await planEffectifIA(admin, user.id);
-    // Plan sans IA (Gratuit hors essai, Starter) : code distinct du quota épuisé.
+
     if (quotaVocal <= 0) return reponseJson({ erreur: "reserve_premium", plan: planId }, 403);
 
     const debutMois = new Date();
     debutMois.setDate(1);
     debutMois.setHours(0, 0, 0, 0);
     const { count: vocauxUtilises } = await admin
-      .from("ventes")
+      .from("ia_appels_log")
       .select("*", { count: "exact", head: true })
       .eq("user_id", user.id)
-      .eq("source", "vocal")
+      .eq("capacite", "audio")
+      .eq("ok", true)
       .gte("created_at", debutMois.toISOString());
     if ((vocauxUtilises ?? 0) >= quotaVocal) return reponseJson({ erreur: "quota_epuise" }, 403);
 
@@ -81,7 +75,7 @@ Deno.serve(async (req) => {
     }
 
     const extension = EXTENSIONS[typeMime] ?? "m4a";
-    // Transcription avec basculement : OpenAI → Gemini (Grok n'a pas d'audio ici).
+
     const resultat = await executerAvecBasculement(admin, user.id, "audio", chaine, (c) =>
       c.fournisseur.transcrire!({ octets, typeMime, extension, langue }, c.cle, c.modele, c.delaiMs)
     );

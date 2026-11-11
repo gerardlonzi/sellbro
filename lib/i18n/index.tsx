@@ -126,16 +126,6 @@ const traductions = {
     paywall_choisir_offre: "Starter ou Premium : choisis l'offre qui te convient.",
     offre_recommande: "Recommandé",
     par_mois: "/mois",
-    diag_titre: "Diagnostic",
-    diag_intro: "Vérifie en un geste que le scan et le vocal IA sont bien configurés côté serveur (clés, tables, plan). Utile pour comprendre un échec.",
-    diag_lancer: "Lancer le diagnostic",
-    diag_en_ligne: "Connexion internet : OK",
-    diag_hors_ligne: "Pas de connexion internet",
-    diag_plan: "Plan détecté",
-    diag_non_verifie: "pas encore confirmé par le serveur",
-    diag_fonction_absente: "La fonction serveur n'est pas déployée (analyser-document). Déploie-la avec supabase functions deploy analyser-document.",
-    diag_erreur_serveur: "Le serveur a répondu avec une erreur",
-    reglages_diagnostic: "Diagnostic",
     erreur_ia_session: "Ta session a expiré. Reconnecte-toi puis réessaie.",
     erreur_ia_hors_ligne: "Pas de connexion internet. Vérifie ta connexion puis réessaie.",
     erreur_ia_serveur: "Le service d'analyse est momentanément indisponible. Réessaie dans un instant.",
@@ -318,11 +308,11 @@ const traductions = {
     label_devise: "Devise",
     continuer: "Continuer",
 
-    slide1_titre: "Pas besoin d'internet",
-    slide1_description: "Tes données sont sauvegardées localement et dans le cloud — récupérables sur un autre téléphone à tout moment, toujours disponibles même hors ligne après inscription.",    slide2_titre: "Gère tes produits et ton stock",
-    slide2_description: "Ajoute tes produits, suis ton stock en temps réel, reçois une alerte avant la rupture.",
+    slide1_titre: "Marche sans internet",
+    slide1_description: "Vends même hors ligne. Tout se synchronise ensuite.",    slide2_titre: "Ton stock sous contrôle",
+    slide2_description: "Suis tes produits et reçois une alerte avant la rupture.",
     slide3_titre: "Clients et comptabilité",
-    slide3_description: "Suis tes ventes, tes créances et tes dettes, et ta comptabilité automatiquement.",
+    slide3_description: "Ventes, dettes et bénéfices calculés pour toi.",
     slide_suivant: "Suivant",
     slide_passer: "Passer",
 
@@ -477,7 +467,6 @@ const traductions = {
     groupe_hier: "Hier",
     dash_jours_abrev: "j",
 
-    // ---- Prévisions (onglet du Dashboard) ----
     dashboard_onglet_apercu: "Aperçu", dashboard_onglet_previsions: "Prévisions",
     brief_titre: "Brief du matin",
     brief_risques: (n: number, noms: string) => `${n} produit(s) à risque de rupture : ${noms}`,
@@ -791,7 +780,6 @@ ventes_creer_facture_bouton: "Créer une facture",
 ventes_erreur_facture_vide: "Sélectionne au moins une vente.",
 erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie.",
 
-    // Toasts de succès (après ajout / modification / suppression)
     toast_produit_ajoute: "Produit ajouté",
     toast_produit_modifie: "Produit modifié",
     toast_produit_supprime: "Produit supprimé",
@@ -802,13 +790,11 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     mouvement_stock_initial: "Stock initial",
     essai_expire: "Ton essai gratuit est terminé. Passe à Premium pour continuer à ajouter et modifier.",
 
-    // Fiche client
     client_telephone: "Téléphone",
     client_nb_achats: "Nombre d'achats",
     client_total: "Total",
     client_produit_prefere: "Produit le plus acheté",
 
-    // Écran Achats
     achats_titre: "Nouvel achat",
     achats_fournisseur: "Fournisseur",
     achats_description: "Description",
@@ -823,7 +809,6 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     achats_a_credit: "Achat à crédit (enregistré comme dette)",
     achats_credit_fournisseur_requis: "Indique le fournisseur pour un achat à crédit.",
 
-    // Journal d'activité
     journal_titre: "Journal d'activité",
     journal_tous: "Tous",
     journal_vide: "Aucune activité enregistrée",
@@ -840,7 +825,6 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     journal_type_facture: "Facture",
     journal_type_stock: "Stock",
 
-    // Écran Inscription
     inscription_bienvenue: "Bienvenue",
     inscription_sous_titre: "Crée ton compte en quelques secondes",
     inscription_numero: "Numéro de téléphone",
@@ -852,7 +836,6 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     inscription_verifie_numero: "Vérifie ton numéro de téléphone.",
     inscription_echec: "Ça n'a pas marché, réessaie dans un instant.",
 
-    // Divers
     dashboard_intervalle_perso_reserve: "Intervalle personnalisé réservé aux forfaits Starter/Premium",
     vente_scan_erreur_traitement: "Impossible de traiter l'image — vérifie ta connexion ou ton quota.",
     export_produits_stock: "Produits en stock",
@@ -861,7 +844,6 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     scan_facture_titre: "Scanner une facture",
     scan_facture_aide: "Aligne la facture dans le cadre",
 
-    // ---- Scanner intelligent de documents ----
     scan_intel_titre: "Scanner une facture",
     scan_intel_aide: "Photographie la facture entière, bien à plat",
     scan_intel_illisible_titre: "La facture est difficile à lire",
@@ -942,14 +924,12 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     mois_title:"mois",
     jour_title:"jour",
 
-    // ---- Barre d'onglets ----
     onglet_accueil: "Accueil",
     onglet_stock: "Stock",
     onglet_ventes: "Ventes",
     onglet_plus: "Plus",
     onglet_dashboard: "Dashboard",
 
-    // ---- Page « Plus » ----
     plus_titre: "Plus",
     plus_sous_titre: "Toutes les fonctionnalités",
     plus_section_ventes_clients: "Ventes & clients",
@@ -964,22 +944,18 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     plus_mouvements: "Mouvements de stock",
     plus_reglages: "Réglages",
 
-    // ---- Réglages : entrées ajoutées ----
     reglages_export_comptable: "Export comptable",
     reglages_journal: "Journal d'activité",
     reglages_section_compte: "Compte",
     compte_titre: "Mon compte",
 
-    // ---- Stock : modes d'affichage ----
     stock_affichage_liste: "Liste",
     stock_affichage_grille: "Grille",
     stock_affichage_minimal: "Minimaliste",
 
-    // ---- Produit : scan de code-barres ----
     produit_scanner_code_barre: "Scanner le code-barres",
     produit_reference_placeholder: "Ex : 3001234567890",
 
-    // ---- Mouvements de stock ----
     mouvements_titre: "Mouvements de stock",
     mouvements_aucun: "Aucun mouvement sur cette période",
     mouvement_type_achat: "Achat",
@@ -989,7 +965,6 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     mouvement_type_ajustement: "Ajustement",
     mouvement_type_peremption: "Péremption",
 
-    // ---- Dashboard : titres de cartes (étaient en dur en français) ----
     dashboard_par_categorie: "Par catégorie",
     dashboard_top_produits: "Produits les plus vendus",
     dashboard_top_revenus: "Produits générant le plus de revenus",
@@ -1005,7 +980,6 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     dashboard_section_sorties: "Sorties d'argent",
     dashboard_section_analyse: "Analyse",
 
-    // ---- Rapports téléchargeables ----
     rapport_telecharger: "Télécharger le rapport",
     rapport_titre: "Rapport",
     rapport_periode: "Période",
@@ -1026,13 +1000,11 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     rapport_col_nombre: "Nombre",
     rapport_col_indicateur: "Indicateur",
 
-    // ---- Export comptable ----
     export_titre: "Export comptable",
     export_format: "Format",
     export_apercu: "Aperçu",
     export_generer: "Générer et partager",
 
-    // ---- Compte : suppression ----
     compte_email: "Adresse email",
     compte_supprimer_titre: "Supprimer mon compte",
     compte_supprimer_avertissement: "Cette action est définitive et ne peut pas être annulée.",
@@ -1048,7 +1020,6 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     compte_supprimer_ok: "Mon compte a été supprimé.",
     compte_supprimer_hors_ligne: "La suppression du compte nécessite une connexion internet. Reconnecte-toi pour pouvoir l'utiliser.",
 
-    // ---- Reçu client ----
     recu_partager: "Envoyer le reçu",
     recu_proposer_titre: "Vente enregistrée",
     recu_proposer_texte: "Veux-tu envoyer le reçu au client ?",
@@ -1056,7 +1027,6 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     recu_modal_telephone: "Numéro WhatsApp du client",
     recu_whatsapp_message: "Bonjour, voici votre reçu. Merci pour votre achat !",
 
-    // ---- Fiche client : envoi WhatsApp ----
     client_envoyer_whatsapp: "Envoyer la facture par WhatsApp",
     client_aucune_facture: "Aucune facture pour ce client",
     client_numero_requis_titre: "Numéro WhatsApp manquant",
@@ -1064,20 +1034,17 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     client_numero_placeholder: "Ex : 6 12 34 56 78",
     client_numero_enregistrer: "Enregistrer et envoyer",
 
-    // ---- Objectif du jour ----
     objectif_titre: "Objectif du jour",
     objectif_definir: "Définis un objectif de vente pour suivre ta progression",
     objectif_modal_texte: "Quel chiffre d'affaires veux-tu atteindre aujourd'hui ?",
     objectif_placeholder: "Ex : 50000",
 
-    // ---- Bilan du jour (partage) ----
     bilan_partager: "Partager le bilan du jour",
     bilan_ligne_ca: "Chiffre d'affaires",
     bilan_ligne_ventes: "Ventes",
     bilan_ligne_produits: "Produits vendus",
     bilan_ligne_top: "Produit star",
 
-    // ---- Liste de réapprovisionnement ----
     reappro_titre: "Produits à commander",
     reappro_aucun: "Aucun produit en rupture ou en stock faible",
 
@@ -1187,16 +1154,6 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     paywall_choisir_offre: "Starter or Premium: pick the plan that suits you.",
     offre_recommande: "Recommended",
     par_mois: "/month",
-    diag_titre: "Diagnostics",
-    diag_intro: "Checks in one tap that AI scan and voice are correctly set up on the server (keys, tables, plan). Useful to understand a failure.",
-    diag_lancer: "Run diagnostics",
-    diag_en_ligne: "Internet connection: OK",
-    diag_hors_ligne: "No internet connection",
-    diag_plan: "Detected plan",
-    diag_non_verifie: "not yet confirmed by the server",
-    diag_fonction_absente: "The server function is not deployed (analyser-document). Deploy it with supabase functions deploy analyser-document.",
-    diag_erreur_serveur: "The server returned an error",
-    reglages_diagnostic: "Diagnostics",
     erreur_ia_session: "Your session has expired. Please sign in again and retry.",
     erreur_ia_hors_ligne: "No internet connection. Check your connection and try again.",
     erreur_ia_serveur: "The analysis service is temporarily unavailable. Please try again in a moment.",
@@ -1379,12 +1336,12 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     label_devise: "Currency",
     continuer: "Continue",
 
-    slide1_titre: "No internet needed",
-    slide1_description: "Your data is saved locally and in the cloud — recoverable on another phone anytime, always available even offline after sign-up.",
-    slide2_titre: "Manage your products and stock",
-    slide2_description: "Add your products, track your stock in real time, get alerted before running out.",
+    slide1_titre: "Works without internet",
+    slide1_description: "Sell even offline. Everything syncs later.",
+    slide2_titre: "Your stock under control",
+    slide2_description: "Track your products and get alerted before running out.",
     slide3_titre: "Customers and accounting",
-    slide3_description: "Track your sales, credits, debts, and your accounting automatically.",
+    slide3_description: "Sales, debts and profits calculated for you.",
     slide_suivant: "Next",
     slide_passer: "Skip",
 
@@ -1538,7 +1495,6 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     groupe_hier: "Yesterday",
     dash_jours_abrev: "d",
 
-    // ---- Forecasts (Dashboard tab) ----
     dashboard_onglet_apercu: "Overview", dashboard_onglet_previsions: "Forecasts",
     brief_titre: "Morning brief",
     brief_risques: (n: number, noms: string) => `${n} product(s) at risk of stockout: ${noms}`,
@@ -1708,7 +1664,7 @@ erreur_enregistrement_boutique: "Impossible d'enregistrer la boutique, réessaie
     clients_statut_tous: "All", clients_statut_creance: "With ongoing credit",
     creances_statut_a_venir: "Upcoming",
     creance_date_prise: "Date issued",
-    shop_titre :"My shop", 
+    shop_titre :"My shop",
     demarrage_titre: "CIKAP",
     demarrage_message: "Run your shop, even without a connection",
     decouverte_titre_vocal: "Sell by voice",
@@ -1852,7 +1808,6 @@ ventes_creer_facture_bouton: "Create invoice",
 ventes_erreur_facture_vide: "Select at least one sale.",
 erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
 
-    // Success toasts (after add / edit / delete)
     toast_produit_ajoute: "Product added",
     toast_produit_modifie: "Product updated",
     toast_produit_supprime: "Product deleted",
@@ -1863,13 +1818,11 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     mouvement_stock_initial: "Initial stock",
     essai_expire: "Your free trial has ended. Upgrade to Premium to keep adding and editing.",
 
-    // Client detail
     client_telephone: "Phone",
     client_nb_achats: "Number of purchases",
     client_total: "Total",
     client_produit_prefere: "Most purchased product",
 
-    // Purchases screen
     achats_titre: "New purchase",
     achats_fournisseur: "Supplier",
     achats_description: "Description",
@@ -1884,7 +1837,6 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     achats_a_credit: "Purchase on credit (recorded as a debt)",
     achats_credit_fournisseur_requis: "Enter the supplier for a credit purchase.",
 
-    // Activity log
     journal_titre: "Activity log",
     journal_tous: "All",
     journal_vide: "No activity recorded",
@@ -1901,7 +1853,6 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     journal_type_facture: "Invoice",
     journal_type_stock: "Stock",
 
-    // Sign-up screen
     inscription_bienvenue: "Welcome",
     inscription_sous_titre: "Create your account in seconds",
     inscription_numero: "Phone number",
@@ -1913,7 +1864,6 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     inscription_verifie_numero: "Check your phone number.",
     inscription_echec: "Something went wrong, try again in a moment.",
 
-    // Misc
     dashboard_intervalle_perso_reserve: "Custom range reserved for Starter/Premium plans",
     vente_scan_erreur_traitement: "Couldn't process the image — check your connection or quota.",
     export_produits_stock: "Products in stock",
@@ -1922,7 +1872,6 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     scan_facture_titre: "Scan an invoice",
     scan_facture_aide: "Align the invoice in the frame",
 
-    // ---- Smart document scanner ----
     scan_intel_titre: "Scan an invoice",
     scan_intel_aide: "Photograph the whole invoice, flat and steady",
     scan_intel_illisible_titre: "The document is hard to read",
@@ -2003,14 +1952,12 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     mois_title:"month",
     jour_title:"day",
 
-    // ---- Tab bar ----
     onglet_accueil: "Home",
     onglet_stock: "Stock",
     onglet_ventes: "Sales",
     onglet_plus: "More",
     onglet_dashboard: "Dashboard",
 
-    // ---- "More" page ----
     plus_titre: "More",
     plus_sous_titre: "All features",
     plus_section_ventes_clients: "Sales & customers",
@@ -2025,22 +1972,18 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     plus_mouvements: "Stock movements",
     plus_reglages: "Settings",
 
-    // ---- Settings: added entries ----
     reglages_export_comptable: "Accounting export",
     reglages_journal: "Activity log",
     reglages_section_compte: "Account",
     compte_titre: "My account",
 
-    // ---- Stock: display modes ----
     stock_affichage_liste: "List",
     stock_affichage_grille: "Grid",
     stock_affichage_minimal: "Compact",
 
-    // ---- Product: barcode scan ----
     produit_scanner_code_barre: "Scan barcode",
     produit_reference_placeholder: "E.g: 3001234567890",
 
-    // ---- Stock movements ----
     mouvements_titre: "Stock movements",
     mouvements_aucun: "No movements in this period",
     mouvement_type_achat: "Purchase",
@@ -2050,7 +1993,6 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     mouvement_type_ajustement: "Adjustment",
     mouvement_type_peremption: "Expiry",
 
-    // ---- Dashboard: card titles (were hardcoded in French) ----
     dashboard_par_categorie: "By category",
     dashboard_top_produits: "Best-selling products",
     dashboard_top_revenus: "Top revenue products",
@@ -2066,7 +2008,6 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     dashboard_section_sorties: "Money out",
     dashboard_section_analyse: "Analysis",
 
-    // ---- Downloadable reports ----
     rapport_telecharger: "Download report",
     rapport_titre: "Report",
     rapport_periode: "Period",
@@ -2087,13 +2028,11 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     rapport_col_nombre: "Count",
     rapport_col_indicateur: "Indicator",
 
-    // ---- Accounting export ----
     export_titre: "Accounting export",
     export_format: "Format",
     export_apercu: "Preview",
     export_generer: "Generate and share",
 
-    // ---- Account: deletion ----
     compte_email: "Email address",
     compte_supprimer_titre: "Delete my account",
     compte_supprimer_avertissement: "This action is permanent and cannot be undone.",
@@ -2109,7 +2048,6 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     compte_supprimer_ok: "Your account has been deleted.",
     compte_supprimer_hors_ligne: "Deleting your account requires an internet connection. Reconnect to use this feature.",
 
-    // ---- Customer receipt ----
     recu_partager: "Send receipt",
     recu_proposer_titre: "Sale recorded",
     recu_proposer_texte: "Do you want to send the receipt to the customer?",
@@ -2117,7 +2055,6 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     recu_modal_telephone: "Customer WhatsApp number",
     recu_whatsapp_message: "Hello, here is your receipt. Thank you for your purchase!",
 
-    // ---- Customer page: WhatsApp sending ----
     client_envoyer_whatsapp: "Send invoice via WhatsApp",
     client_aucune_facture: "No invoice for this customer",
     client_numero_requis_titre: "Missing WhatsApp number",
@@ -2125,20 +2062,17 @@ erreur_enregistrement_boutique: "Impossible to save the shop, try again.",
     client_numero_placeholder: "E.g: 6 12 34 56 78",
     client_numero_enregistrer: "Save and send",
 
-    // ---- Daily goal ----
     objectif_titre: "Daily goal",
     objectif_definir: "Set a sales goal to track your progress",
     objectif_modal_texte: "What revenue do you want to reach today?",
     objectif_placeholder: "E.g: 50000",
 
-    // ---- Daily summary (sharing) ----
     bilan_partager: "Share today's summary",
     bilan_ligne_ca: "Revenue",
     bilan_ligne_ventes: "Sales",
     bilan_ligne_produits: "Products sold",
     bilan_ligne_top: "Top product",
 
-    // ---- Restock list ----
     reappro_titre: "Products to reorder",
     reappro_aucun: "No product out of stock or low on stock",
     ...extraA.en, ...extraB.en, ...extraC.en, ...extraD.en, ...extraE.en, ...extraF.en, ...extraG.en, ...extraH.en,
@@ -2168,7 +2102,7 @@ export function LangueProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      // Timeout : hors ligne, getUser peut rester pendu (refresh du token).
+
       const { data: { user } } = await avecTimeout(supabase.auth.getUser(), 4000);
       if (!user) return;
 
@@ -2178,7 +2112,6 @@ export function LangueProvider({ children }: { children: React.ReactNode }) {
         await AsyncStorage.setItem(CLE_LANGUE_LOCALE, data.langue);
       }
     } catch {
-      // Hors ligne ou erreur réseau : pas grave, on garde la valeur locale.
     }
   }
 
@@ -2192,7 +2125,6 @@ export function LangueProvider({ children }: { children: React.ReactNode }) {
         await supabase.from("profiles").update({ langue: nouvelleLangue }).eq("id", user.id);
       }
     } catch {
-      // Pas grave si ça échoue hors ligne — la prochaine synchronisation rattrapera ça.
     }
   }
 

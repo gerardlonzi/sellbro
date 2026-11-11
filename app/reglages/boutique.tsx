@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Pressable, ScrollView, StyleSheet } from "react-native";
+import { View, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView } from "react-native";
 import { Text, TextInput } from "@/components/Texte";
 import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -14,8 +14,6 @@ import { televerserImage } from "@/lib/storage/images";
 import { ImageCachee } from "@/components/ImageCachee";
 import { usePays } from "@/lib/pays/PaysProvider";
 
-// Cache local du profil complet : hors ligne, la page doit afficher les
-// mêmes infos (nom, email, téléphone, secteur) qu'en ligne.
 const CLE_PROFIL = "boutika_profil_cache";
 
 type ProfilCache = { nom: string; telephone: string; email: string; secteur: string };
@@ -48,7 +46,7 @@ export default function InfosBoutique() {
     let logoDistant: string | null = null;
     let profilDistant = false;
     try {
-      // Timeout : hors ligne, getUser peut rester pendu et figer l'écran.
+
       const {
         data: { user },
       } = await avecTimeout(supabase.auth.getUser(), 5000);
@@ -66,20 +64,17 @@ export default function InfosBoutique() {
           setTelephone(profil.telephone);
           setEmail(profil.email);
           setSecteur(profil.secteur);
-          // On met en cache le profil complet pour l'affichage hors ligne.
+
           await AsyncStorage.setItem(CLE_PROFIL, JSON.stringify(profil));
           if (profil.email) await AsyncStorage.setItem("boutika_user_email", profil.email);
-          // Le logo distant (URL Storage) prime : il suit l'utilisateur sur tous
-          // ses appareils. Le cache local ne sert que de secours hors ligne.
+
           logoDistant = data.logo_url ?? null;
         }
       }
     } catch {
-      // Hors ligne : valeurs locales ci-dessous.
     }
     if (!profilDistant) {
-      // Hors ligne (ou profil indisponible) : on restaure le cache complet,
-      // pour afficher les mêmes infos qu'en ligne.
+
       const cache = await lireProfilCache();
       if (cache) {
         setNom(cache.nom);
@@ -122,20 +117,19 @@ export default function InfosBoutique() {
     setChargement(true);
     try {
       await AsyncStorage.setItem("boutika_nom_boutique", nom);
-      // Le cache profil suit la saisie : l'affichage hors ligne reste à jour.
+
       await AsyncStorage.setItem(CLE_PROFIL, JSON.stringify({ nom, telephone, email, secteur } satisfies ProfilCache));
       const {
         data: { user },
       } = await avecTimeout(supabase.auth.getUser(), 5000).catch(() => ({ data: { user: null } }));
-      // Logo : un logo local (data:) est téléversé vers Storage ; on ne garde
-      // que l'URL distante, synchronisée via profiles.logo_url.
+
       let logoFinal = logo;
       if (logo && user) {
         const url = await televerserImage(logo, "logos", user.id);
         if (url) logoFinal = url;
       }
       if (logoFinal) await AsyncStorage.setItem("boutika_logo", logoFinal);
-      // Copie base64 pour le PDF (fonctionne hors ligne, contrairement à l'URL).
+
       if (logo?.startsWith("data:")) await AsyncStorage.setItem("boutika_logo_base64", logo);
       setLogo(logoFinal);
       if (user) {
@@ -156,7 +150,8 @@ export default function InfosBoutique() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.container}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <EnteteEcran titre={t("boutique_reglage_titre", langue)} onRetour={() => router.back()} />
 
       <Pressable onPress={choisirLogo} style={{ alignItems: "center", marginBottom: 16 }}>
@@ -199,8 +194,8 @@ export default function InfosBoutique() {
         <BoutonPrimaire texte={t("produit_sauver", langue)} onPress={sauvegarder} disabled={chargement} />
       </View>
 
-      
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

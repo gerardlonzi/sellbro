@@ -1,10 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-// Mécanisme de « tombstones » : quand un enregistrement synchronisé est
-// supprimé localement, on mémorise { table, remoteId } pour pouvoir le
-// supprimer côté Supabase à la prochaine sync. Sans ça, le pull ré-importe
-// l'enregistrement supprimé (bug « la créance réapparaît après refresh »).
-
 const CLE = "sync_tombstones";
 
 export type Suppression = { table: string; remoteId: string };

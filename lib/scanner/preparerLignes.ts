@@ -3,9 +3,6 @@ import { chargerCatalogue } from "./candidats";
 import { decisionMatch, matcherProduit } from "./matching";
 import { ExtractedDocument, LigneScannee } from "./types";
 
-// Après l'analyse IA : matching LOCAL de chaque ligne contre le catalogue et
-// les alias du commerçant, puis préparation des lignes pour l'écran de
-// validation. Tout se passe sur l'appareil — aucun appel réseau ici (§2, §4).
 export async function preparerLignes(
   userId: string,
   document: ExtractedDocument
@@ -17,12 +14,18 @@ export async function preparerLignes(
 
   return document.items.map((item) => {
     const match = matcherProduit(item, produits, alias);
+    const choisi = decisionMatch(match.score) === "inconnu" ? null : match.productId;
+    let prixConnu = item.unitPrice;
+    if (!(prixConnu && prixConnu > 0) && !(item.totalPrice && item.totalPrice > 0) && choisi) {
+      const produit = produits.find((p) => p.id === choisi);
+      const reference = document.documentType === "purchase" ? produit?.prixAchat : produit?.prixVente;
+      if (reference && reference > 0) prixConnu = reference;
+    }
     return {
       ...item,
+      unitPrice: prixConnu,
       match,
-      // Présélection seulement si la confiance atteint le seuil de
-      // confirmation ; sinon « produit non reconnu » — l'utilisateur choisit.
-      produitIdChoisi: decisionMatch(match.score) === "inconnu" ? null : match.productId,
+      produitIdChoisi: choisi,
       ignoree: false,
     };
   });

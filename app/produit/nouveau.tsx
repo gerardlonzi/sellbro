@@ -22,21 +22,18 @@ import { peutEcrire } from "@/lib/trial/gate";
 import { afficherPaywall } from "@/lib/trial/paywall";
 import { televerserImagesLocales, estImageLocale } from "@/lib/storage/images";
 
-// Téléverse les images locales en arrière-plan puis met à jour la fiche
-// produit avec les URL distantes et la marque « à synchroniser ». Sans await
-// côté écran : l'enregistrement reste instantané.
 function televerserEnArrierePlan(produitId: string, uris: string[], userId: string) {
   (async () => {
     try {
       const locales = uris.filter(estImageLocale);
       if (locales.length === 0) return;
       const distantes = await televerserImagesLocales(locales, "produits", userId);
-      // Si tout a échoué (hors ligne), la sync réessaiera au retour réseau.
+
       if (!distantes.some((u) => !estImageLocale(u))) return;
       const produit = (await database.get("produits").find(produitId)) as any;
       const supp = JSON.parse(produit.champsSupplementairesJson || "{}");
       const actuelles: string[] = supp.images ? JSON.parse(supp.images) : [];
-      // Remplace chaque URI locale par son URL distante (même ordre).
+
       const fusion = actuelles.map((u) => {
         const i = locales.indexOf(u);
         return i >= 0 ? distantes[i] : u;
@@ -50,12 +47,9 @@ function televerserEnArrierePlan(produitId: string, uris: string[], userId: stri
       });
       synchroniserPourUtilisateurCourant().catch(() => {});
     } catch {
-      // Silencieux : la sync réessaiera.
     }
   })();
 }
-
-
 
 type TypeChamp = "texte" | "couleur" | "poids" | "image";
 
@@ -76,8 +70,6 @@ export default function NouveauProduit() {
   const { langue } = useLangue();
   const { showToast } = useToast();
 
-
-
   const [nom, setNom] = useState("");
   const [categorie, setCategorie] = useState("");
   const [prixVente, setPrixVente] = useState("");
@@ -86,7 +78,6 @@ export default function NouveauProduit() {
   const [seuilAlerte, setSeuilAlerte] = useState("5");
   const [champsActifs, setChampsActifs] = useState<string[]>([]);
 
-  // Chaque type de champ a sa propre forme de valeur.
   const [valeursTexte, setValeursTexte] = useState<Record<string, string>>({});
   const [couleurChoisie, setCouleurChoisie] = useState<string | null>(null);
   const [poidsValeur, setPoidsValeur] = useState("");
@@ -95,41 +86,32 @@ export default function NouveauProduit() {
   const [chargement, setChargement] = useState(false);
   const [cameraOuverte, setCameraOuverte] = useState(false);
   const [scanOuvert, setScanOuvert] = useState(false);
-  // Le scanner émet en continu tant que le code est dans le champ : sans ce
-  // verrou, la même lecture remplirait la référence (et refermerait le modal)
-  // plusieurs fois de suite.
+
   const scanTraite = useRef(false);
   const [permissionCamera, demanderPermissionCamera] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
   const {plan} = usePlanActuel();
   const essai = useEssai();
-  // `nom` : pré-remplissage depuis le scanner de factures (« créer un
-  // produit » pour un libellé non reconnu).
+
   const { reference, nom: nomParam } = useLocalSearchParams<{ reference?: string; nom?: string }>();
 
   useEffect(() => {
     ecouterSelectionCategorie(setCategorie);
   }, []);
 
-  // Si on arrive d'un scan de code-barres, on pré-remplit la référence.
   useEffect(() => {
     if (reference) {
       setValeursTexte((v) => ({ ...v, reference }));
     }
   }, [reference]);
 
-  // Si on arrive du scanner de factures avec un libellé non reconnu, on
-  // pré-remplit le nom (une seule fois, au montage).
   useEffect(() => {
     if (nomParam) setNom((actuel) => (actuel.trim() ? actuel : nomParam));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   function basculerChamp(cle: string) {
     setChampsActifs((actuels) => (actuels.includes(cle) ? actuels.filter((c) => c !== cle) : [...actuels, cle]));
   }
 
-  // Scanner le code-barres remplit le champ référence, comme le ferait la
-  // saisie manuelle. Même besoin de permission caméra que la capture photo.
   async function ouvrirScan() {
     if (!permissionCamera?.granted) {
       const permission = await demanderPermissionCamera();
@@ -160,13 +142,11 @@ export default function NouveauProduit() {
     }
   }
 
-  // Capture in-app via expo-camera (fiable sur Android, contrairement à
-// ImagePicker.launchCameraAsync qui ouvre une app externe parfois absente).
 async function prendrePhoto() {
     if (!permissionCamera?.granted) {
       const res = await demanderPermissionCamera();
       if (!res.granted) {
-        // Fallback : on tente quand même l'appareil photo système.
+
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (!permission.granted) return;
         const resultat = await ImagePicker.launchCameraAsync({ quality: 0.7 });
@@ -188,7 +168,6 @@ async function prendrePhoto() {
     setCameraOuverte(false);
   }
 
-
   async function sauvegarder(ignorerDoublon = false) {
     if (chargement) return;
     if (!(await peutEcrire())) {
@@ -204,16 +183,12 @@ async function prendrePhoto() {
     if (!userId) { setChargement(false); return; }
 
     try {
-      // Quota produits du plan (20 gratuit / 200 starter / illimité premium,
-      // lu depuis la table plans). Pendant l'ESSAI, pas de quota : l'essai
-      // donne l'expérience Premium complète, limitée seulement dans le temps.
+
       if (essai.statut !== "TRIAL" && plan?.quotaProduits) {
         const nb = await database.get("produits").query(Q.where("user_id", userId)).fetchCount();
         if (nb >= plan.quotaProduits) { setChargement(false); router.push("/premium"); return; }
       }
 
-      // Doublon : un produit avec le même nom existe déjà → proposer de le
-      // modifier plutôt que de créer un doublon.
       if (!ignorerDoublon) {
         const existants = await database.get("produits").query(Q.where("user_id", userId)).fetch();
         const doublon = (existants as any[]).find(
@@ -237,10 +212,7 @@ async function prendrePhoto() {
       const champsSupplementaires: Record<string, string> = { ...valeursTexte };
       if (champsActifs.includes("couleur") && couleurChoisie) champsSupplementaires.couleur = couleurChoisie;
       if (champsActifs.includes("poids") && poidsValeur) champsSupplementaires.poids = `${poidsValeur} ${poidsUnite}`;
-      // Les images sont enregistrées avec leur URI LOCALE tout de suite :
-      // affichage immédiat, en ligne comme hors ligne. Le téléversement vers
-      // Supabase Storage se fait en arrière-plan APRÈS la sauvegarde (cf.
-      // televerserEnArrierePlan) — il ne bloque plus l'enregistrement.
+
       if (champsActifs.includes("image") && images.length > 0) {
         champsSupplementaires.images = JSON.stringify(images);
       }
@@ -253,9 +225,7 @@ async function prendrePhoto() {
           p.categorieNom = categorie || null;
           p.prixVente = Number(prixVente);
           p.prixAchat = Number(prixAchat) || null;
-          // Stock initial à 0 : le mouvement « achat » ci-dessous l'augmente de
-          // la quantité saisie. Mettre la quantité ici ET dans le mouvement
-          // comptait le stock en double (20 saisis → 40 affichés).
+
           p.quantiteStock = 0;
           p.seuilAlerte = Number(seuilAlerte) || 5;
           p.champsSupplementairesJson = JSON.stringify(champsSupplementaires);
@@ -265,8 +235,6 @@ async function prendrePhoto() {
         produitId = produit.id;
       });
 
-      // Historique des mouvements : si le produit est créé avec du stock,
-      // on enregistre une entrée initiale pour qu'elle apparaisse dans l'historique.
       if (produitId && Number(quantite) > 0) {
         await enregistrerMouvementStock({
           userId,
@@ -279,8 +247,6 @@ async function prendrePhoto() {
 
       console.log("Produit sauvegardé");
 
-      // Téléverse les images en arrière-plan puis met à jour la fiche avec les
-      // URL distantes (la synchronisation poussera alors les bonnes URL).
       if (champsActifs.includes("image") && images.length > 0 && produitId) {
         televerserEnArrierePlan(produitId, images, userId);
       }
@@ -288,15 +254,17 @@ async function prendrePhoto() {
       synchroniserPourUtilisateurCourant().catch(() => {});
       await enregistrerActivite("produit", "ajout", `Produit ajouté : ${nom} — stock initial : ${Number(quantite) || 0}`);
       showToast(t("toast_produit_ajoute", langue), "success");
+      if (Number(prixAchat) > 0 && Number(prixVente) < Number(prixAchat)) {
+        setTimeout(() => showToast(t("x_alerte_prix_perte", langue), "error"), 700);
+      }
       router.back();
     } finally {
       setChargement(false);
     }
   }
-  
-  
+
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
     <View style={{ flex: 1, backgroundColor: colors.background }}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.entete}>
@@ -307,8 +275,6 @@ async function prendrePhoto() {
         <View style={{ width: 40 }} />
       </View>
 
-      {/* Référence : désormais toujours visible, avec un bouton de scan de
-          code-barres. Avant, elle n'apparaissait que si on arrivait d'un scan. */}
       <Text style={[styles.label, { color: colors.textSecondary }]}>{t("produit_champ_reference", langue)}</Text>
       <View style={styles.ligneReference}>
         <TextInput
@@ -316,7 +282,7 @@ async function prendrePhoto() {
           onChangeText={(v: string) => setValeursTexte((prev) => ({ ...prev, reference: v }))}
           placeholder={t("produit_reference_placeholder", langue)}
           placeholderTextColor={colors.textMuted}
-          style={[styles.input, { borderColor: colors.border, color: colors.textPrimary, flex: 1, marginBottom: 0 }]}
+          style={[styles.input, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.textPrimary, flex: 1, marginBottom: 0 }]}
         />
         <Pressable
           onPress={ouvrirScan}
@@ -346,7 +312,7 @@ async function prendrePhoto() {
         <ChampTexte label={t("produit_quantite", langue)} valeur={quantite} onChange={setQuantite} placeholder="50" numerique style={{ flex: 1 }} />
         <ChampTexte label={t("produit_seuil", langue)} valeur={seuilAlerte} onChange={setSeuilAlerte} placeholder="5" numerique style={{ flex: 1 }} />
       </View>
-      {/* Champs texte simples (remarque, description, référence) */}
+
       {champsActifs
         .filter((cle) => CHAMPS_SUGGERES.find((c) => c.cle === cle)?.type === "texte")
         .map((cle) => {
@@ -362,7 +328,6 @@ async function prendrePhoto() {
           );
         })}
 
-      {/* Couleur : vraie palette sélectionnable */}
       {champsActifs.includes("couleur") && (
         <View style={{ marginBottom: 16 }}>
           <Text style={[styles.label, { color: colors.textSecondary }]}>{t("produit_choisir_couleur", langue)}</Text>
@@ -381,7 +346,6 @@ async function prendrePhoto() {
         </View>
       )}
 
-      {/* Poids : valeur numérique + unité */}
       {champsActifs.includes("poids") && (
         <View style={{ marginBottom: 16 }}>
           <Text style={[styles.label, { color: colors.textSecondary }]}>{t("produit_champ_poids", langue)}</Text>
@@ -392,7 +356,7 @@ async function prendrePhoto() {
               placeholder="0"
               placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
-              style={[styles.input, { flex: 1, borderColor: colors.border, color: colors.textPrimary }]}
+              style={[styles.input, { flex: 1, backgroundColor: colors.surface, borderColor: colors.border, color: colors.textPrimary }]}
             />
             <View style={styles.ligneUnites}>
               {UNITES_POIDS.map((u) => (
@@ -443,7 +407,6 @@ async function prendrePhoto() {
         ))}
       </View>
 
-
     </ScrollView>
 
       <BarreFixe style={{ padding: 16, paddingBottom: 24, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background }}>
@@ -468,9 +431,6 @@ async function prendrePhoto() {
         </View>
       </Modal>
 
-      {/* Modal de scan de code-barres. Même principe que le scanner de vente
-          (app/vente/nouvelle.tsx) : les types de codes couvrent le commerce
-          alimentaire et la librairie. */}
       <Modal visible={scanOuvert} animationType="slide" onRequestClose={() => setScanOuvert(false)}>
         <View style={{ flex: 1, backgroundColor: "#000" }}>
           {permissionCamera?.granted && (
@@ -506,7 +466,7 @@ function ChampTexte({ label, valeur, onChange, placeholder, numerique, style }: 
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         keyboardType={numerique ? "numeric" : "default"}
-        style={[styles.input, { borderColor: colors.border, color: colors.textPrimary }]}
+        style={[styles.input, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.textPrimary }]}
       />
     </View>
   );

@@ -3,10 +3,6 @@ import { signalerModificationDonnees } from "@/lib/dataVersion";
 import { synchroniserPourUtilisateurCourant } from "@/lib/database/sync";
 import { enregistrerActivite } from "@/lib/audit/journal";
 
-// Création d'un produit depuis l'écran de validation d'un scan. JAMAIS
-// automatique : l'utilisateur doit l'avoir demandé ET confirmé. Le produit est
-// créé au minimum (nom, prix de vente lu sur la facture, stock 0) ; le stock
-// est ensuite ajusté par l'opération (achat → +, vente → −).
 export async function creerProduitRapide(params: {
   userId: string;
   nom: string;

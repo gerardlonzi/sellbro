@@ -4,14 +4,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLangue, t } from "@/lib/i18n";
 import { demarrerOuVerifierEssaiGratuit } from "@/lib/trial/deviceTrial";
 import { chargerPlans } from "@/lib/plan/quotas";
+import { usePays } from "@/lib/pays/PaysProvider";
+import { prixAbonnementFcfa } from "@/lib/currency/taux";
 import { EcranPlan, PlanId } from "@/components/PlanBloc";
 
 export default function OnboardingPlan() {
   const { langue } = useLangue();
+  const { pays } = usePays();
   const [planChoisi, setPlanChoisi] = useState<PlanId>("gratuit");
   const [chargement, setChargement] = useState(false);
 
-  // Le prix vient de la base (table plans) — aucune valeur en dur.
   const [prixParPlan, setPrixParPlan] = useState<Partial<Record<PlanId, number | null>>>({});
   useEffect(() => {
     chargerPlans()

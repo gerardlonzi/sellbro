@@ -30,12 +30,8 @@ import { nombreNotificationsNonLues } from "@/lib/notifications/notifications";
 import { calculerBenefice } from "@/lib/ventes/benefice";
 import { avecTimeout } from "@/lib/timeout";
 
-
-
-
 type VenteRecente = { nom: string; montant: number; modePaiement: "cash" | "momo" | "credit" | null };
 
-// Puce colorée du moyen de paiement — une couleur par mode.
 const COULEURS_PAIEMENT: Record<string, { fond: string; texte: string }> = {
   cash: { fond: "#DFF3EB", texte: "#0E6A51" },
   momo: { fond: "#FFF3CC", texte: "#8A6D00" },
@@ -70,8 +66,6 @@ export default function Accueil() {
     }, [])
   );
 
-  // Recharge aussi l'accueil dès qu'une sync/écriture modifie les données
-  // (sinon il fallait naviguer ailleurs puis revenir pour voir les données).
   useEffect(() => {
     return sAbonnerModifications(() => {
       derniereVersion.current = versionDonnees();
@@ -79,8 +73,6 @@ export default function Accueil() {
     });
   }, []);
 
-  // Le badge de notifications se rafraîchit à chaque focus (léger),
-  // pour diminuer dès qu'une notification a été marquée « lue ».
   useFocusEffect(
     useCallback(() => {
       chargerNotifsNonLues();
@@ -91,15 +83,12 @@ export default function Accueil() {
     let nom = await AsyncStorage.getItem("boutika_nom_boutique");
 
     setChargementVentes(true);
-    // `obtenirUserId` lit le token local (hors ligne), pas getUser() qui fait
-    // un appel réseau et bloquait l'accueil sans connexion.
+
     const userId = await obtenirUserId();
-    // Si le nom n'est pas en cache local, on le récupère depuis le profil
-    // Supabase (ex: renseigné à l'inscription via config-boutique).
+
     if (!nom && userId) {
       try {
-        // Timeout indispensable : hors ligne, la requête Supabase reste pendue
-        // et bloquait TOUT le chargement de l'accueil (données locales incluses).
+
         const { data } = await avecTimeout(supabase.from("profiles").select("nom_boutique").eq("id", userId).single(), 3000);
         if (data?.nom_boutique) {
           nom = data.nom_boutique;
@@ -117,12 +106,11 @@ export default function Accueil() {
       const ventesAujourdhui = (toutesLesVentes as any[]).filter((v) => v.creeLe >= debutJour);
 
       setCa(ventesAujourdhui.reduce((s, v) => s + v.quantite * v.prixUnitaire, 0));
-      // Bénéfice réel du jour : Σ quantité × (prix vente − prix achat).
+
       const tousLesProduits = await database.get("produits").query(Q.where("user_id", userId)).fetch();
       const produitsParId = new Map((tousLesProduits as any[]).map((p) => [p.id, p]));
       setBenefice(calculerBenefice(ventesAujourdhui, produitsParId));
-      // « Ventes du jour » = nombre de TRANSACTIONS (regroupées par transactionId) ;
-      // « Produits vendus » = total des unités.
+
       const transactions = new Set(
         (ventesAujourdhui as any[]).map((v) => {
           try { return JSON.parse(v.donneesSupplementairesJson || "{}").transactionId ?? v.id; }
@@ -131,7 +119,7 @@ export default function Accueil() {
       );
       setNbVentes(transactions.size);
       setNbProduitsVendus((ventesAujourdhui as any[]).reduce((s, v) => s + (v.quantite || 0), 0));
-      // Produit star du jour (le plus vendu en unités) — utilisé par le bilan partageable.
+
       const parProduit: Record<string, number> = {};
       for (const v of ventesAujourdhui as any[]) {
         const n = v.produitNom ?? "—";
@@ -155,14 +143,11 @@ export default function Accueil() {
   }
 
   async function chargerNotifsNonLues() {
-    // Compte les non-lues via le helper qui fonctionne aussi hors ligne
-    // (cache local + alertes détectées dans la base locale).
+
     const total = await nombreNotificationsNonLues();
     setNbNotifsNonLues(total);
   }
 
-  // Bilan du jour en texte, partagé via la feuille système (WhatsApp, SMS…).
-  // Le gérant l'envoie à son groupe ou le met en statut — sans rapport PDF.
   async function partagerBilan() {
     const boutique = nomBoutique || t("nom_boutique_par_defaut", langue);
     const lignes = [
@@ -175,12 +160,12 @@ export default function Accueil() {
     await Share.share({ message: lignes.join("\n") }).catch(() => {});
   }
 
-  const estPremium = planId !== "gratuit"; // tout plan payant (starter/premium) = accès « PRO »
+  const estPremium = planId !== "gratuit";
   const essai = useEssai();
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: 14, paddingTop: 50 }}>
-      {/* En-tête fixe */}
+
       <View style={[styles.entete, { backgroundColor: colors.background }]}>
         <View style={styles.enteteGauche}>
           <Pressable onPress={() => router.push("/reglages")} hitSlop={10}>
@@ -189,9 +174,7 @@ export default function Accueil() {
           <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "600" }}>
             {nomBoutique || t("nom_boutique_par_defaut", langue)}
           </Text>
-          {/* Puce « PRO » compacte à côté du nom (essai ou abonnement actif).
-              Remplace le badge « Version Pro » qui prenait trop de place dans
-              l'en-tête. */}
+
           {(planPret && essai.planVerifie) && (estPremium || essai.actif) && (
             <Pressable onPress={() => router.push("/premium")} style={[styles.pucePro, { backgroundColor: colors.proFill }]}>
               <Text style={{ color: colors.onPro, fontSize: 9, fontWeight: "800", letterSpacing: 0.5 }}>PRO</Text>
@@ -199,19 +182,15 @@ export default function Accueil() {
           )}
         </View>
         <View style={styles.enteteDroite}>
-          {/* Le bouton « Passer Pro » n'apparaît qu'aux comptes sans accès —
-              et seulement une fois le statut vérifié (sinon il clignotait
-              pour un abonné au démarrage). */}
+
           {planPret && essai.planVerifie && !estPremium && !essai.actif && (
             <Pressable onPress={() => router.push("/premium")} style={{ backgroundColor: colors.proBg, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
               <Text style={{ color: colors.pro, fontSize: 11 }}>{t("upgrade_pro", langue)}</Text>
             </Pressable>
           )}
-          {/* État de sync : petit cloud à gauche de la cloche (spinner pendant
-              la sync, coche verte quelques secondes, cloud gris sinon). */}
+
           <IndicateurSync />
-          {/* Partage du bilan du jour (WhatsApp, SMS…) — visible seulement
-              quand il y a eu au moins une vente. */}
+
           {!chargementVentes && nbVentes > 0 && (
             <Pressable onPress={partagerBilan} hitSlop={8} accessibilityLabel={t("bilan_partager", langue)}>
               <Feather name="share-2" size={18} color={colors.textSecondary} />
@@ -231,7 +210,7 @@ export default function Accueil() {
       </View>
 
       <ScrollView contentContainerStyle={styles.contenu}>
-      
+
       <Apparition delai={80}>
         <CarrouselMetriques
           chargement={chargementVentes}
@@ -248,7 +227,6 @@ export default function Accueil() {
         />
       </Apparition>
 
-      {/* Créances et dettes */}
       <Apparition delai={160}>
       <View style={[styles.carte, { backgroundColor: colors.surface, borderColor: colors.border, marginTop: 12 }]}>
         <Pressable onPress={() => router.push("/creances")} style={styles.enTeteCreances}>
@@ -278,10 +256,8 @@ export default function Accueil() {
 
       <ActionsRapides />
 
-      {/* Objectif du jour : progression du CA, modifiable d'un appui. */}
       <ObjectifJour ca={ca} />
 
-      {/* Ventes récentes */}
       <View style={{  marginBottom: 30, marginTop:15, gap:8 , borderRadius: 12, paddingVertical: 16}}>
         <View style={styles.enTeteVentes}>
           <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "500" }}>{t("ventes_recentes", langue)}</Text>
@@ -298,14 +274,14 @@ export default function Accueil() {
             const couleursPuce = COULEURS_PAIEMENT[v.modePaiement ?? ""] ?? { fond: colors.surface, texte: colors.textMuted };
             return (
               <View key={i} style={[styles.ligneCreance, {backgroundColor:colors.surface, padding:10, borderRadius:10}]}>
-                {/* Colonne 1 : avatar initiales + nom du produit */}
+
                 <View style={[styles.ligneGauche, { flex: 1 }]}>
                   <AvatarNom nom={v.nom} taille={28} />
                   <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 13, flexShrink: 1 }}>{v.nom}</Text>
                 </View>
-                {/* Colonne 2 : prix total (prix unitaire × quantité) */}
+
                 <Text style={{ color: colors.textSecondary, fontSize: 12, width: 90, textAlign: "right" }}>{formaterCompact(v.montant)}</Text>
-                {/* Colonne 3 : moyen de paiement en puce colorée */}
+
                 {v.modePaiement ? (
                   <View style={{ backgroundColor: couleursPuce.fond, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 8, width: 62, alignItems: "center" }}>
                     <Text style={{ color: couleursPuce.texte, fontSize: 10, fontWeight: "600" }} numberOfLines={1}>
@@ -337,8 +313,7 @@ const styles = StyleSheet.create({
   enteteGauche: { flexDirection: "row", alignItems: "center", gap: 10 },
   pucePro: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
   enteteDroite: { flexDirection: "row", alignItems: "center", gap: 10 },
-  // La bordure est portée par le style partagé plutôt que répétée en ligne sur
-  // chaque carte : elle restait sinon absente de certaines, et incohérente.
+
   carte: { borderRadius: 12, padding: 16, marginBottom: 12, borderWidth: 1 },
   ligneDeuxCartes: { flexDirection: "row", gap: 10 },
   cartePetite: { flex: 1, borderWidth: 1, borderRadius: 8, padding: 12 },

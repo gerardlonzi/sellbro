@@ -69,12 +69,10 @@ export default function FicheClient() {
     setChargement(false);
   }
 
-  // Envoie la dernière facture du client via WhatsApp. Le numéro est
-  // obligatoire : s'il manque, on le demande et on l'enregistre avant l'envoi.
   async function envoyerParWhatsapp() {
     if (envoiEnCours) return;
     if (!stats?.telephone) {
-      // Pas de numéro connu : on ouvre la saisie. L'envoi reprendra après.
+
       setNumeroSaisi("");
       setModalNumeroOuvert(true);
       return;
@@ -82,8 +80,6 @@ export default function FicheClient() {
     await envoyer(stats.telephone);
   }
 
-  // Enregistre le numéro saisi sur TOUTES les ventes du client (il est stocké
-  // sur les ventes, il n'existe pas de table « clients »), puis envoie.
   async function enregistrerNumeroEtEnvoyer() {
     const validation = validerTelephone(numeroSaisi.trim(), pays, langue);
     if (!validation.valide) {
@@ -121,7 +117,6 @@ export default function FicheClient() {
       const userId = await obtenirUserId();
       if (!userId) return;
 
-      // La dernière facture du client (la plus récente).
       const factures = (await database.get("factures" as any).query(Q.where("user_id", userId), Q.sortBy("cree_le", Q.desc)).fetch()) as any[];
       const facture = factures.find((f) => f.clientNom === nom);
       if (!facture) {
@@ -132,15 +127,13 @@ export default function FicheClient() {
 
       const uri = await genererFichierFacturePdf(facture, lignes, langue);
 
-      // 1) Le PDF part dans la feuille de partage (WhatsApp y est proposé).
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, {
           mimeType: "application/pdf",
           dialogTitle: `${t("factures_titre", langue)} ${facture.numero}`,
         });
       }
-      // 2) La conversation WhatsApp du client s'ouvre avec un message prêt —
-      //    il ne reste qu'à y joindre le PDF partagé.
+
       const numero = telephone.replace(/[^0-9]/g, "");
       const message = encodeURIComponent(`${t("factures_titre", langue)} ${facture.numero}`);
       await Linking.openURL(`https://wa.me/${numero}?text=${message}`).catch(() => {});
@@ -177,7 +170,6 @@ export default function FicheClient() {
         />
       </Carte>
 
-      {/* Envoi de la dernière facture par WhatsApp, au numéro du client. */}
       <Pressable
         onPress={envoyerParWhatsapp}
         disabled={envoiEnCours}
@@ -191,9 +183,8 @@ export default function FicheClient() {
         <Text style={{ color: "#fff", fontSize: 14, fontWeight: "600" }}>{t("client_envoyer_whatsapp", langue)}</Text>
       </Pressable>
 
-      {/* Saisie du numéro s'il n'est pas connu : enregistré puis utilisé. */}
       <Modal visible={modalNumeroOuvert} transparent animationType="fade">
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <View style={styles.fondModal}>
             <View style={[styles.carteModal, { backgroundColor: colors.surface }]}>
               <View style={[styles.iconeModal, { backgroundColor: colors.puceVertBg }]}>

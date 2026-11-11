@@ -8,12 +8,9 @@ import { useTheme } from "@/lib/theme/ThemeProvider";
 import { fondPremium } from "@/lib/theme/fonds";
 
 type Avantage = { icone: keyof typeof Feather.glyphMap; texte: string };
-// Carte d'offre (ex. Starter / Premium) avec son prix, affichée sous le texte.
+
 export type OffrePopup = { id: string; nom: string; prix: string; suffixe?: string; badge?: string; surligne?: boolean };
 
-// Popup « premium » commune à la bienvenue, aux rappels d'essai, à
-// l'expiration et au paywall : image de fond plein cadre en tête, pastille
-// d'icône qui pulse, entrée en ressort, bouton principal avec reflet.
 export function ModalePremium({
   visible,
   fond,

@@ -4,13 +4,13 @@ import { notifierFranchissementSeuil } from "@/lib/notifications/notifications";
 
 type TypeMouvement = "achat" | "vente" | "retour" | "casse" | "ajustement" | "peremption";
 
-// Enregistre un mouvement ET met à jour le stock du produit en une seule
-// opération, pour ne jamais avoir de désynchronisation entre les deux.
+
+
 export async function enregistrerMouvementStock(params: {
   userId: string;
   produitId: string;
   type: TypeMouvement;
-  quantite: number; // positif = entrée, négatif = sortie
+  quantite: number; 
   raison?: string;
 }) {
   const produit = await database.get("produits").find(params.produitId);
@@ -20,8 +20,8 @@ export async function enregistrerMouvementStock(params: {
   await database.write(async () => {
     await (produit as any).update((p: any) => {
       p.quantiteStock = stockApres;
-      // Marque le produit comme modifié pour que la nouvelle quantité soit
-      // poussée au cloud (sinon le pull restaure l'ancienne valeur).
+      
+      
       p.synchronise = false;
     });
 
@@ -38,9 +38,9 @@ export async function enregistrerMouvementStock(params: {
     });
   });
 
-  // Notification immédiate si le mouvement fait franchir le seuil d'alerte
-  // (ou réarme l'alerte en cas de réapprovisionnement). Couvre toutes les
-  // sources de mouvement (vente, achat, ajustement…).
+  
+  
+  
   notifierFranchissementSeuil({
     produitId: params.produitId,
     nom: (produit as any).nom,

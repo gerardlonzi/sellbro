@@ -28,9 +28,6 @@ export default function VerificationOtp() {
   const [modeModification, setModeModification] = useState(false);
   const [nouvelEmail, setNouvelEmail] = useState("");
 
-  // Si l'email n'a pas été transmis par la route (redémarrage / deep link),
-  // on le récupère depuis le stockage local pour pouvoir continuer la
-  // vérification en cours.
   useEffect(() => {
     if (email) return;
     (async () => {

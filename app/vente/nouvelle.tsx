@@ -305,9 +305,9 @@ export default function NouvelleVente() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        {/* En-tête : retour/titre à gauche, actions rapides produit et code-barres à droite. */}
+
         <View style={styles.entete}>
           <Pressable onPress={() => router.back()} hitSlop={10} style={styles.boutonRetour} accessibilityLabel="Retour">
             <Feather name="arrow-left" size={21} color={colors.textPrimary} />
@@ -385,7 +385,6 @@ export default function NouvelleVente() {
           </View>
         ))}
 
-        {/* Les outils IA restent dans le formulaire, et non dans l'en-tête. */}
         <View style={styles.rangeeOutils}>
           <Pressable onPress={() => ouvrirOutilIA("/vente/vocal", accesVocal, langue)} style={[styles.tuileOutil, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <IconeIA type="vocal" taille={20} couleur={colors.textPrimary} />
@@ -652,7 +651,7 @@ export default function NouvelleVente() {
         </Modal>
 
         <Modal visible={modalRecuOuvert} transparent animationType="fade" onRequestClose={() => { setModalRecuOuvert(false); router.back(); }}>
-          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+          <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
             <View style={styles.fondModalCentre}>
               <View style={[styles.carteModalCentre, { backgroundColor: colors.surface }]}>
                 <View style={[styles.iconeModalCentre, { backgroundColor: colors.successBg }]}>
@@ -769,7 +768,7 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
     marginBottom: 10,
   },
-  
+
   iconeEtatVide: {
     width: 76,
     height: 76,

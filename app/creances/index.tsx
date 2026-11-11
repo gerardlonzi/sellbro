@@ -3,6 +3,7 @@ import { View, ScrollView, Pressable, StyleSheet, Linking, ActivityIndicator } f
 import { EtatVide, ListeSkeleton } from "@/components/EtatVide";
 import { Text, TextInput } from "@/components/Texte";
 import { router, useFocusEffect } from "expo-router";
+import { useRechargerSiModifie } from "@/lib/useRechargerSiModifie";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { useLangue, t } from "@/lib/i18n";
@@ -25,8 +26,6 @@ import { dansPlageMontant } from "@/lib/filtres/appliquerFiltres";
 import { MenuContextuel } from "@/components/MenuContextuel";
 import { BoutonFlottant } from "@/components/BoutonFlottant";
 
-
-
 type CreanceDette = {
   id: string; type: "creance" | "dette"; personne_nom: string; telephone: string | null;
   montant_restant: number; date_echeance: string | null; statut: string;
@@ -44,15 +43,10 @@ export default function CreancesDettes() {
   const [filtres, setFiltres] = useState<ValeursFiltre>(VALEURS_FILTRE_VIDES);
   const [panneauOuvert, setPanneauOuvert] = useState(false);
   const [recherche, setRecherche] = useState("");
-  // La barre de recherche est masquée par défaut : l'icône loupe (à gauche du
-  // filtre) l'affiche/la cache comme un interrupteur.
+
   const [rechercheVisible, setRechercheVisible] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      chargerListe();
-    }, [onglet])
-  );
+  useRechargerSiModifie(chargerListe, [onglet]);
 
   async function chargerListe() {
     setChargement(true);
@@ -79,8 +73,7 @@ export default function CreancesDettes() {
     try {
       const enreg = await database.get("creances_dettes").find(id);
       await database.write(async () => {
-        // synchronise=false : sans ça, le push n'envoyait jamais le nouveau
-        // statut et le PULL suivant réécrivait « en_retard » par-dessus.
+
         await (enreg as any).update((c: any) => { c.statut = "payee"; c.synchronise = false; });
       });
       await enregistrerActivite("creance", "modification", "Créance marquée payée");
@@ -126,7 +119,6 @@ export default function CreancesDettes() {
   });
   filtrees = filtrees.filter((c) => dansPlageMontant(c.montant_restant, filtres));
 
-  // Recherche par nom de client (insensible à la casse).
   const terme = recherche.trim().toLowerCase();
   if (terme) filtrees = filtrees.filter((c) => c.personne_nom.toLowerCase().includes(terme));
 
@@ -154,9 +146,7 @@ export default function CreancesDettes() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: 14, paddingTop: 50, height: "100%" }}>
-      {/* Boutons recherche + filtre dans l'entête via la prop `action`
-          (comme Dépenses/Fournisseurs) : un View externe à côté de
-          EnteteEcran les poussait hors de l'écran à cause du titre en flex:1. */}
+
       <EnteteEcran
         titre={t("creances_titre", langue)}
         onRetour={() => router.back()}
@@ -164,7 +154,7 @@ export default function CreancesDettes() {
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Pressable
               onPress={() => {
-                // Bascule : fermer la barre efface aussi la recherche en cours.
+
                 if (rechercheVisible) setRecherche("");
                 setRechercheVisible(!rechercheVisible);
               }}
@@ -199,7 +189,6 @@ export default function CreancesDettes() {
         </View>
       )}
 
-      {/* Onglets : à recevoir / à payer */}
       <View style={[styles.onglets, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
         {(["creance", "dette"] as const).map((o) => (
           <Pressable key={o} onPress={() => setOnglet(o)} style={[styles.onglet, onglet === o && { backgroundColor: o === "creance" ? colors.accent : colors.danger }]}>
@@ -211,7 +200,6 @@ export default function CreancesDettes() {
         ))}
       </View>
 
-      {/* Résumé : total restant, nombre de dossiers, retards */}
       {!chargement && liste.some((c) => c.statut !== "payee") && (
         <Apparition>
           <LinearGradient

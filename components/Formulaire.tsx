@@ -7,9 +7,6 @@ import { BoutonPrimaire, ombre } from "@/components/UI";
 import { PuceIcone, TonPuce } from "@/components/PuceIcone";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-// Briques de formulaire communes : même hauteur, même rayon, même focus
-// partout dans l'app.
-
 export function SectionForm({ titre, icone, ton = "vert", children, delai = 0 }: { titre: string; icone: keyof typeof Feather.glyphMap; ton?: TonPuce; children: ReactNode; delai?: number }) {
   const { colors } = useTheme();
   return (
@@ -56,7 +53,6 @@ export function ChampTexte({
   );
 }
 
-// Choix unique sous forme de pastilles (mode de paiement, délai, récurrence…).
 export function PucesChoix<T extends string>({
   label, options, valeur, onChange,
 }: { label?: string; options: { id: T; libelle: string; icone?: keyof typeof Feather.glyphMap }[]; valeur: T | null; onChange: (v: T) => void }) {
@@ -84,7 +80,6 @@ export function PucesChoix<T extends string>({
   );
 }
 
-// Barre d'action fixée en bas : bouton principal animé.
 export function BarreSauvegarde({ texte, onPress, chargement }: { texte: string; onPress: () => void; chargement?: boolean }) {
   const { colors } = useTheme();
   return (

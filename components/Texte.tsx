@@ -8,9 +8,6 @@ import {
 } from "react-native";
 import { familleDepuisPoids } from "@/lib/theme/typography";
 
-// Remplaçants de <Text> et <TextInput> qui appliquent la police de l'app en
-// respectant le `fontWeight` demandé (400/500/600/700/800 → bonne famille).
-// Importés à la place de ceux de react-native : le reste du code ne change pas.
 function styleAvecPolice(style: any) {
   const plat = StyleSheet.flatten(style) ?? {};
   if (plat.fontFamily) return style;

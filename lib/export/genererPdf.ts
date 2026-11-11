@@ -12,12 +12,9 @@ export type InfosBoutique = {
   telephone: string | null;
   email: string | null;
   secteur: string | null;
-  logo: string | null; // data URI (base64)
+  logo: string | null;
 };
 
-// Récupère les infos de l'entreprise : nom, contact, secteur et logo.
-// Le logo est stocké localement (AsyncStorage) ; s'il manque, on affiche
-// simplement le nom de la boutique en en-tête.
 const CLE_INFOS = "boutika_infos";
 
 async function infosDepuisSupabase(): Promise<InfosBoutique> {
@@ -27,7 +24,7 @@ async function infosDepuisSupabase(): Promise<InfosBoutique> {
   let secteur: string | null = null;
 
   try {
-    // Timeout : hors ligne, getUser peut rester pendu et bloquer l'export.
+
     const {
       data: { user },
     } = await avecTimeout(supabase.auth.getUser(), 5000);
@@ -41,10 +38,8 @@ async function infosDepuisSupabase(): Promise<InfosBoutique> {
       }
     }
   } catch {
-    // Hors ligne : on garde les valeurs par défaut.
   }
 
-  // Le base64 local prime (le PDF fonctionne hors ligne) ; sinon l'URL distante.
   const logo =
     (await AsyncStorage.getItem("boutika_logo_base64")) ??
     (await AsyncStorage.getItem("boutika_logo"));
@@ -52,17 +47,16 @@ async function infosDepuisSupabase(): Promise<InfosBoutique> {
 }
 
 export async function obtenirInfosBoutique(): Promise<InfosBoutique> {
-  // 1. Cache local : retour immédiat — imprimer ne doit jamais attendre le réseau.
+
   const cache = await AsyncStorage.getItem(CLE_INFOS);
   if (cache) {
-    // Rafraîchit en arrière-plan pour la prochaine fois (non bloquant).
+
     infosDepuisSupabase()
       .then((infos) => AsyncStorage.setItem(CLE_INFOS, JSON.stringify(infos)))
       .catch(() => {});
     return JSON.parse(cache) as InfosBoutique;
   }
 
-  // 2. Premier appel (pas encore de cache) : on va chercher puis on met en cache.
   const infos = await infosDepuisSupabase();
   AsyncStorage.setItem(CLE_INFOS, JSON.stringify(infos)).catch(() => {});
   return infos;
@@ -93,7 +87,6 @@ function enteteHtml(infos: InfosBoutique, titre: string, sousTitre?: string): st
     </div>`;
 }
 
-// Libellés bilingues du PDF (contexte document, indépendant de l'UI).
 const L = {
   fr: {
     facture: "FACTURE", produit: "Produit", qte: "Qté", prixUnitaire: "Prix unitaire", montant: "Montant",
@@ -123,9 +116,6 @@ const STYLE = `<style>
   .total { font-size: 14px; font-weight: bold; }
 </style>`;
 
-// Nom de fichier lisible pour une facture : « Facture-Paul-2026-10-01.pdf ».
-// Le nom du client est nettoyé (pas d'accents ni de caractères interdits dans
-// un nom de fichier) ; à défaut, on utilise le numéro de facture.
 function nomFichierFacture(facture: any, langue: "fr" | "en"): string {
   const date = facture.creeLe ? new Date(facture.creeLe) : new Date();
   const jj = String(date.getDate()).padStart(2, "0");
@@ -148,11 +138,6 @@ async function partager(html: string, nomFichier: string, ticket = false) {
   }
 }
 
-// Envoie directement vers l'écran d'impression du téléphone (sans partage).
-// Sur Android, printAsync IGNORE width/height (cf. PrintModule.getAttributesFromOptions)
-// : un ticket 80 mm passé en HTML s'affichait sur du A4. On génère donc d'abord
-// le PDF à la bonne taille, puis on imprime le FICHIER — le dialogue d'impression
-// reçoit alors des pages 80 mm, ce que les imprimantes thermiques attendent.
 async function imprimerDirectement(html: string, ticket = false) {
   if (ticket && Platform.OS === "android") {
     const { uri } = await Print.printToFileAsync({ html, width: LARGEUR_TICKET_PT, height: HAUTEUR_TICKET_PT });
@@ -162,14 +147,9 @@ async function imprimerDirectement(html: string, ticket = false) {
   await Print.printAsync(ticket ? { html, width: LARGEUR_TICKET_PT, height: HAUTEUR_TICKET_PT } : { html });
 }
 
-// Format « ticket de caisse » thermique : largeur standard 80 mm (≈ 227 pt),
-// PAS du A4. expo-print prend les dimensions de page en points.
-const LARGEUR_TICKET_PT = 227; // 80 mm
-const HAUTEUR_TICKET_PT = 842; // hauteur de page (pagination automatique)
+const LARGEUR_TICKET_PT = 227;
+const HAUTEUR_TICKET_PT = 842;
 
-// Style « ticket de caisse » (modèle : assets/facture.jpg) — bande étroite
-// type reçu thermique : police monospace, en-tête centré, séparateurs en
-// pointillés, TOTAL en gros, mode de paiement, date centrée en bas.
 const STYLE_TICKET = `<style>
   @page { size: 80mm auto; margin: 0; }
   * { font-family: "Courier New", Courier, monospace; color: #1a1a1a; }
@@ -186,15 +166,12 @@ const STYLE_TICKET = `<style>
   .merci { text-align: center; font-size: 9px; color: #555; margin-top: 14px; line-height: 1.5; }
 </style>`;
 
-// Construit le HTML ticket d'une facture (partagé par l'impression, le partage
-// et l'envoi WhatsApp).
 function construireHtmlFacture(infos: InfosBoutique, facture: any, lignes: any[], langue: "fr" | "en"): string {
   const l = L[langue];
 
   const date = facture.creeLe ? new Date(facture.creeLe) : new Date();
   const dateFormatee = `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`;
 
-  // Chaque article : nom (+ détail « qté × prix unitaire ») et montant à droite.
   const lignesHtml = lignes
     .map(
       (x) => `<div class="ligne">
@@ -234,8 +211,6 @@ function construireHtmlFacture(infos: InfosBoutique, facture: any, lignes: any[]
   return html;
 }
 
-// Génère le FICHIER PDF d'une facture et renvoie son URI locale (sans ouvrir
-// quoi que ce soit) — utilisé pour l'envoi WhatsApp depuis la fiche client.
 export async function genererFichierFacturePdf(facture: any, lignes: any[], langue: "fr" | "en" = "fr"): Promise<string> {
   const infos = await obtenirInfosBoutique();
   const html = construireHtmlFacture(infos, facture, lignes, langue);
@@ -243,16 +218,12 @@ export async function genererFichierFacturePdf(facture: any, lignes: any[], lang
   return uri;
 }
 
-// Génère une facture PDF au format ticket de caisse. Par défaut, ouvre
-// directement l'écran d'impression ; `exporter = true` génère un fichier à
-// partager/télécharger.
 export async function genererFacturePdf(facture: any, lignes: any[], langue: "fr" | "en" = "fr", exporter = false) {
   const infos = await obtenirInfosBoutique();
   const html = construireHtmlFacture(infos, facture, lignes, langue);
 
   if (exporter) {
-    // Nom de fichier lisible : client + date (ex. Facture-Paul-2026-10-01.pdf),
-    // au lieu d'un numéro technique seul.
+
     await partager(html, nomFichierFacture(facture, langue), true);
   } else {
     await imprimerDirectement(html, true);
@@ -260,20 +231,12 @@ export async function genererFacturePdf(facture: any, lignes: any[], langue: "fr
   await enregistrerActivite("impression", "ajout", `Facture ${facture.numero} imprimée`);
 }
 
-// ------------------------------------------------------------
-// Rapports génériques : un utilitaire unique pour tout PDF « tableau ».
-// Chaque page de l'app qui expose « Télécharger le rapport » construit ses
-// sections et appelle genererRapportPdf — plus de HTML dupliqué.
-// ------------------------------------------------------------
-
 export type SectionRapport = {
   titre: string;
   colonnes: { libelle: string; aligneDroite?: boolean }[];
   lignes: (string | number)[][];
 };
 
-// Échappe les valeurs avant de les injecter dans le HTML : un nom de produit
-// ou de client contenant `<` ou `&` casserait autrement le document.
 function echapper(valeur: string): string {
   return valeur.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -323,7 +286,6 @@ export async function genererRapportPdf({
   await enregistrerActivite("impression", "ajout", descriptionActivite);
 }
 
-// Génère et partage un export comptable PDF (document complet).
 export async function genererExportPdf(
   stats: {
     ca: number; benefice: number; ventes: number; parPaiement: Record<string, number>;
@@ -377,8 +339,6 @@ export async function genererExportPdf(
   });
 }
 
-// Génère et partage un reçu de vente au format TICKET 80 mm (pas A4) : c'est
-// le document qu'on envoie au client ou qu'on imprime sur imprimante thermique.
 export async function genererRecuPdf(
   client: string | null,
   telephone: string | null,
@@ -420,7 +380,6 @@ export async function genererRecuPdf(
     <div class="merci">${l.mentions}</div>
   </body></html>`;
 
-  // Nom de fichier lisible : « Recu-Paul-2026-10-01.pdf » (client + date).
   const d = new Date();
   const jj = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");

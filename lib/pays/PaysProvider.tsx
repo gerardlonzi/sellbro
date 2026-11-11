@@ -16,8 +16,8 @@ export function PaysProvider({ children }: { children: React.ReactNode }) {
         const trouve = PAYS.find((p) => p.code === codeSauvegarde);
         if (trouve) return setPaysState(trouve);
       }
-      // Pas de préférence sauvegardée : on détecte depuis la région du
-      // téléphone (fonctionne hors ligne, c'est une info locale au device).
+      
+      
       const regionTelephone = Localization.getLocales()[0]?.regionCode;
       const trouveParRegion = PAYS.find((p) => p.code === regionTelephone);
       if (trouveParRegion) setPaysState(trouveParRegion);

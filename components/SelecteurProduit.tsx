@@ -8,9 +8,6 @@ import { normaliserLibelle } from "@/lib/scanner/normalisation";
 import { ProduitCandidat } from "@/lib/scanner/matching";
 import { PressableAnime } from "@/components/anim";
 
-// Feuille de choix d'un produit du catalogue, avec : suggestions du matching
-// (les plus proches du libellé lu), recherche libre, création explicite d'un
-// nouveau produit et option « sans produit du catalogue ».
 export function SelecteurProduit({
   visible,
   libelleLu,
@@ -71,7 +68,7 @@ export function SelecteurProduit({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onFermer} statusBarTranslucent>
       <View style={[styles.fond, { backgroundColor: colors.overlay }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onFermer} />
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ width: "100%" }}>
+        <KeyboardAvoidingView behavior="padding" style={{ width: "100%" }}>
           <View style={[styles.feuille, { backgroundColor: colors.background }]}>
             <View style={[styles.poignee, { backgroundColor: colors.border }]} />
             <View style={styles.entete}>

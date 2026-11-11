@@ -58,7 +58,7 @@ export default function NouveauFournisseur() {
     try {
       const userId = await obtenirUserId();
       if (!userId) return;
-      // Champs personnalisés : uniquement ceux avec un nom ET une valeur.
+
       const champsValides = champs.filter((c) => c.nom.trim() && c.valeur.trim());
       await database.write(async () => {
         await database.get("fournisseurs").create((f: any) => {
@@ -68,8 +68,7 @@ export default function NouveauFournisseur() {
           f.adresse = adresse.trim() || null;
           f.totalAchats = 0;
           f.montantDu = 0;
-          // Les nouveaux champs vivent dans le JSON existant : aucune
-          // migration de base de données n'est nécessaire.
+
           const donnees: Record<string, unknown> = {};
           if (description.trim()) donnees.description = description.trim();
           if (contact.trim()) donnees.contact = contact.trim();
@@ -95,7 +94,7 @@ export default function NouveauFournisseur() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <EnteteEcran titre={t("fournisseurs_ajouter", langue)} onRetour={() => router.back()} />
 

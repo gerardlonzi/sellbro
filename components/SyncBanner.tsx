@@ -4,9 +4,6 @@ import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { sAbonnerSync, EtatSync } from "@/lib/sync/syncStatus";
 
-// Indicateur global de synchronisation : petite icône cloud flottante au-dessus
-// de la barre d'onglets. Spinner pendant la sync, coche verte ~2,5 s à la fin,
-// puis disparaît. Remplace l'ancienne barre textuelle.
 export function SyncBanner() {
   const { colors } = useTheme();
   const [etat, setEtat] = useState<EtatSync>("idle");
@@ -47,9 +44,6 @@ export function SyncBanner() {
   );
 }
 
-// Version compacte pour les en-têtes d'écran (ex. à gauche de la cloche de
-// notifications) : cloud gris au repos, spinner pendant la sync, coche verte
-// quelques secondes après une sync réussie, rouge en cas d'échec.
 export function IndicateurSync() {
   const { colors } = useTheme();
   const [etat, setEtat] = useState<EtatSync>("idle");
@@ -96,7 +90,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  // Centré en bas, au-dessus de la barre d'onglets.
+
   conteneur: {
     position: "absolute",
     left: 0,

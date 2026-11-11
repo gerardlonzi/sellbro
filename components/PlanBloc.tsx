@@ -20,9 +20,6 @@ const META: Record<PlanId, Meta> = {
   premium: { nomCle: "plan_premium_nom", prixCle: "plan_premium_prix", prixJourCle: "plan_premium_prix_jour", descCle: "plan_premium_description", fonctionnalitesCle: "plan_premium_fonctionnalites", boutonCle: "bouton_plan_premium", icone: "award" },
 };
 
-// Écran « Plan » : UN SEUL bloc. Un sélecteur à onglets (avec pastille
-// glissante) fait changer l'option affichée ; son prix, sa description et la
-// liste de ses avantages apparaissent en cascade. Fond image plein écran.
 export function EcranPlan({
   plans,
   planChoisi,
@@ -45,8 +42,7 @@ export function EcranPlan({
   notes?: string[];
 }) {
   const { colors, isDark } = useTheme();
-  // Palette selon le mode : texte clair sur fond sombre, texte foncé sur fond
-  // clair ; le « verre » du bloc s'adapte aussi.
+
   const P = isDark
     ? { fond: "#0B1512", titre: "#FFFFFF", texte: "rgba(255,255,255,0.74)", doux: "rgba(255,255,255,0.55)", verre: "rgba(255,255,255,0.09)", bordure: "rgba(255,255,255,0.18)", piste: "rgba(0,0,0,0.28)", inactif: "rgba(255,255,255,0.62)", rond: "rgba(255,255,255,0.14)", icone: "#FFFFFF", sep: "rgba(255,255,255,0.18)", barre: "rgba(8,16,14,0.82)", voile: ["rgba(8,16,14,0)", "rgba(8,16,14,0.85)"] as [string, string], cocheT: "#7FF0D6", cocheP: "#C9C2FF" }
     : { fond: "#F6FBFA", titre: "#0E1A16", texte: "#3B4D49", doux: "#6B7C77", verre: "rgba(255,255,255,0.78)", bordure: "rgba(255,255,255,0.95)", piste: "rgba(14,26,22,0.07)", inactif: "#5B6C67", rond: "rgba(255,255,255,0.75)", icone: "#0E1A16", sep: "rgba(14,26,22,0.10)", barre: "rgba(250,254,253,0.9)", voile: ["rgba(246,251,250,0)", "rgba(246,251,250,0.92)"] as [string, string], cocheT: "#0E7A66", cocheP: "#4B3FBF" };
@@ -56,7 +52,6 @@ export function EcranPlan({
   const meta = META[planChoisi];
   const estPremium = planChoisi === "premium";
 
-  // Pastille glissante du sélecteur.
   const [largeurSelecteur, setLargeurSelecteur] = useState(0);
   const index = Math.max(0, plans.indexOf(planChoisi));
   const glisse = useRef(new Animated.Value(index)).current;
@@ -65,7 +60,6 @@ export function EcranPlan({
   }, [index, glisse]);
   const largeurSegment = largeurSelecteur > 0 ? (largeurSelecteur - 8) / plans.length : 0;
 
-  // Fondu du contenu à chaque changement d'option.
   const fondu = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     fondu.setValue(0);
@@ -102,7 +96,7 @@ export function EcranPlan({
         </Apparition>
 
         <Apparition delai={120} style={[styles.bloc, { backgroundColor: P.verre, borderColor: P.bordure }, !isDark && { shadowColor: "#0B2A22", shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 6 }]}>
-          {/* Sélecteur à onglets */}
+
           <View style={[styles.selecteur, { backgroundColor: P.piste }]} onLayout={(e) => setLargeurSelecteur(e.nativeEvent.layout.width)}>
             {largeurSegment > 0 && (
               <Animated.View
@@ -131,7 +125,6 @@ export function EcranPlan({
               )}
             </View>
 
-            {/* Prix : base de données si dispo, sinon texte traduit de repli. */}
             {planChoisi !== "gratuit" && prix != null ? (
               <View style={styles.lignePrix}>
                 <Text style={[styles.prix, { color: P.titre }]}>{formater(prix)}</Text>
@@ -171,7 +164,7 @@ export function EcranPlan({
           <LinearGradient colors={degradeBouton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.bouton}>
             <Text style={styles.boutonTexte}>{chargement ? "…" : t(meta.boutonCle as any, langue)}</Text>
             <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
-            {/* Reflet qui traverse le bouton */}
+
             <Animated.View
               pointerEvents="none"
               style={[

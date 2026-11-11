@@ -11,16 +11,16 @@ export default function Index() {
 
   useEffect(() => {
     (async () => {
-      // 1. Une vérification d'email est en attente ? On y redirige de force,
-      //    même si l'onboarding semblait terminé, tant que le code n'est pas
-      //    saisi et l'email vérifié.
+      
+      
+      
       const emailEnAttente = await AsyncStorage.getItem(CLE_EMAIL_EN_ATTENTE);
       if (emailEnAttente) {
         setDestination(`/(auth)/verification-otp?email=${encodeURIComponent(emailEnAttente)}`);
         return;
       }
 
-      // 2. Sinon, on reprend le parcours normal.
+      
       const termine = await AsyncStorage.getItem("onboarding_termine");
       setDestination(termine === "true" ? "/(tabs)/accueil" : "/onboarding/demarrage");
     })();
@@ -34,8 +34,8 @@ export default function Index() {
     );
   }
 
-  // Redirect s'intègre dans le rendu React normal, contrairement à
-  // router.replace() qui force une navigation impérative — c'est ça qui
-  // évite l'erreur "before mounting the Root Layout component".
+  
+  
+  
   return <Redirect href={destination as any} />;
 }

@@ -11,14 +11,11 @@ export type ActionFlottante = {
   icone: keyof typeof Feather.glyphMap;
   libelle: string;
   onPress: () => void;
-  // Fonction réservée (IA) : petit cadenas quand le compte n'y a pas accès.
+
   verrouille?: boolean;
   ia?: "scan" | "vocal";
 };
 
-// Bouton flottant. Sans `actions` : simple bouton « + ». Avec `actions` :
-// « speed dial » — le + pivote en × et les actions se déploient au-dessus,
-// sur un voile qui assombrit l'écran.
 export function BoutonFlottant({
   onPress,
   icone = "plus",

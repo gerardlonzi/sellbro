@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput as RNTextInput, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -8,10 +8,6 @@ import { Apparition, PressableAnime } from "@/components/anim";
 import { fondPremium } from "@/lib/theme/fonds";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-// Cadre commun des écrans d'accès (connexion, code, inscription, boutique) :
-// fond d'image premium (clair / sombre), voile, logo, titre et carte « verre »
-// qui contient le formulaire. Le texte est blanc au-dessus du fond, sombre/clair
-// dans la carte selon le thème.
 export function EcranAuth({
   titre, sousTitre, children, retour = true, pied,
 }: { titre: string; sousTitre?: string; children: ReactNode; retour?: boolean; pied?: ReactNode }) {
@@ -33,7 +29,7 @@ export function EcranAuth({
         colors={isDark ? ["rgba(8,24,20,0.35)", "rgba(8,24,20,0.85)"] : ["rgba(11,61,51,0.25)", "rgba(11,61,51,0.7)"]}
         style={StyleSheet.absoluteFill}
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={styles.contenu} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {retour && (
             <Pressable onPress={() => router.back()} hitSlop={12} style={styles.retour}>
@@ -59,7 +55,6 @@ export function EcranAuth({
   );
 }
 
-// Champ de saisie avec icône et focus animé.
 export function ChampAuth({
   icone, valeur, onChange, placeholder, ...reste
 }: { icone: keyof typeof Feather.glyphMap; valeur: string; onChange: (v: string) => void; placeholder?: string } & Omit<React.ComponentProps<typeof RNTextInput>, "value" | "onChange" | "onChangeText" | "placeholder">) {
@@ -88,8 +83,78 @@ export function ChampAuth({
   );
 }
 
-// Saisie du code de vérification en cases séparées (un TextInput invisible
-// capte la frappe et le collage ; les cases ne font qu'afficher).
+export function ChampTelephone({
+  indicatif, onIndicatif, valeur, onChange, placeholder,
+}: { indicatif: string; onIndicatif: () => void; valeur: string; onChange: (v: string) => void; placeholder?: string }) {
+  const { colors } = useTheme();
+  const focus = useRef(new Animated.Value(0)).current;
+  const vers = (v: number) => Animated.timing(focus, { toValue: v, duration: 160, useNativeDriver: false }).start();
+  return (
+    <Animated.View
+      style={[styles.champ, {
+        backgroundColor: colors.background,
+        borderColor: focus.interpolate({ inputRange: [0, 1], outputRange: [colors.border, colors.accent] }),
+        paddingHorizontal: 0,
+        gap: 0,
+      }]}
+    >
+      <Pressable onPress={onIndicatif} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 14, paddingRight: 12, alignSelf: "stretch" }}>
+        <Text style={{ color: colors.textPrimary, fontSize: 15.5, fontWeight: "600" }}>{indicatif}</Text>
+        <Feather name="chevron-down" size={14} color={colors.textMuted} />
+      </Pressable>
+      <View style={{ width: 1, height: 24, backgroundColor: colors.border }} />
+      <TextInput
+        value={valeur}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textMuted}
+        keyboardType="phone-pad"
+        onFocus={() => vers(1)}
+        onBlur={() => vers(0)}
+        style={{ flex: 1, color: colors.textPrimary, fontSize: 15.5, paddingVertical: 14, paddingHorizontal: 14 }}
+      />
+    </Animated.View>
+  );
+}
+
+export function SegmentChoix<T extends string>({
+  options, valeur, onChange,
+}: { options: { valeur: T; label: string }[]; valeur: T; onChange: (v: T) => void }) {
+  const { colors } = useTheme();
+  const [largeur, setLargeur] = useState(0);
+  const index = Math.max(0, options.findIndex((o) => o.valeur === valeur));
+  const pos = useRef(new Animated.Value(index)).current;
+  useEffect(() => {
+    Animated.spring(pos, { toValue: index, useNativeDriver: true, friction: 9, tension: 120 }).start();
+  }, [index, pos]);
+  const segment = largeur > 0 ? (largeur - 8) / options.length : 0;
+  return (
+    <View
+      onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}
+      style={{ flexDirection: "row", padding: 4, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.background, marginBottom: 14 }}
+    >
+      {segment > 0 && (
+        <Animated.View
+          style={{
+            position: "absolute", top: 4, bottom: 4, left: 4, width: segment, borderRadius: 12, backgroundColor: colors.accent,
+            transform: [{ translateX: pos.interpolate({ inputRange: [0, Math.max(options.length - 1, 1)], outputRange: [0, segment * Math.max(options.length - 1, 1)] }) }],
+          }}
+        />
+      )}
+      {options.map((o) => (
+        <Pressable key={o.valeur} onPress={() => onChange(o.valeur)} style={{ flex: 1, paddingVertical: 11, alignItems: "center" }}>
+          <Text style={{ color: o.valeur === valeur ? "#fff" : colors.textSecondary, fontSize: 14, fontWeight: "700" }}>{o.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export function EtiquetteAuth({ children }: { children: ReactNode }) {
+  const { colors } = useTheme();
+  return <Text style={{ color: colors.textSecondary, fontSize: 12.5, fontWeight: "600", marginBottom: 8 }}>{children}</Text>;
+}
+
 export function ChampCode({ valeur, onChange, longueur = 6 }: { valeur: string; onChange: (v: string) => void; longueur?: number }) {
   const { colors } = useTheme();
   const ref = useRef<RNTextInput>(null);

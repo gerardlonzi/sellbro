@@ -10,12 +10,6 @@ import {
   ViewStyle,
 } from "react-native";
 
-// Briques d'animation de l'app. Tout passe par le driver NATIF (opacité /
-// transformations) : aucune animation ne tourne sur le thread JS, donc elles
-// restent fluides même pendant les requêtes base de données.
-
-// Apparition douce : fondu + glissement vers le haut. `delai` permet
-// d'enchaîner les blocs d'un écran (effet « cascade »).
 export function Apparition({
   children,
   delai = 0,
@@ -54,17 +48,12 @@ export function Apparition({
   );
 }
 
-// Clés de style qui concernent la PLACE du bouton dans son parent (elles
-// restent sur l'enveloppe animée) ; le reste (fond, bordure, alignement
-// interne…) s'applique au Pressable qui contient le contenu.
 const CLES_PLACE = new Set([
   "flex", "flexGrow", "flexShrink", "flexBasis", "alignSelf", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight",
   "margin", "marginTop", "marginBottom", "marginLeft", "marginRight", "marginHorizontal", "marginVertical",
   "position", "top", "bottom", "left", "right", "zIndex",
 ]);
 
-// Pressable avec retour tactile : léger rétrécissement à l'appui, rebond au
-// relâchement. À utiliser pour tout élément cliquable important.
 export function PressableAnime({
   children,
   style,
@@ -81,14 +70,13 @@ export function PressableAnime({
   const place: Record<string, any> = {};
   const visuel: Record<string, any> = {};
   for (const k of Object.keys(plat)) (CLES_PLACE.has(k) ? place : visuel)[k] = plat[k];
-  // Dimensions / flex fixées sur l'enveloppe : le Pressable la remplit.
+
   const remplit = "flex" in place || "flexGrow" in place || "height" in place || "width" in place;
   return (
     <Animated.View style={[place, { transform: [{ scale }] }]}>
       <Pressable
         {...props}
-        // flexGrow (base auto) et non flex:1 (base 0) : avec une base à 0, le contenu
-        // d'un conteneur sans hauteur fixe s'écrasait (texte coupé dans les tuiles).
+
         style={[visuel, remplit && { flexGrow: 1 }]}
         onPressIn={(e: GestureResponderEvent) => {
           vers(echelle);
@@ -105,7 +93,6 @@ export function PressableAnime({
   );
 }
 
-// Boucle de « respiration » (halo, pulsation d'un micro, étincelle…).
 export function usePulsation(actif = true, duree = 1400, min = 0, max = 1) {
   const valeur = useRef(new Animated.Value(min)).current;
   useEffect(() => {
@@ -125,7 +112,6 @@ export function usePulsation(actif = true, duree = 1400, min = 0, max = 1) {
   return valeur;
 }
 
-// Reflet qui traverse un bouton (appel à l'action « premium »).
 export function useBalayage(duree = 2200, pause = 1400) {
   const valeur = useRef(new Animated.Value(0)).current;
   useEffect(() => {

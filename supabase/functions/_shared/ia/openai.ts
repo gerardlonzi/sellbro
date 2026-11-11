@@ -12,7 +12,8 @@ export const openai: FournisseurIA = {
       headers: { Authorization: `Bearer ${cle}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: modele,
-        temperature: 0,
+
+        ...(/^(gpt-5|o\d)/.test(modele) ? { reasoning_effort: "low" } : { temperature: 0 }),
         response_format: { type: "json_schema", json_schema: { name: "document_commercial", schema: e.schema, strict: false } },
         messages: [
           { role: "system", content: e.systeme },

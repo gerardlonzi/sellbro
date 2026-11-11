@@ -1,5 +1,5 @@
-// xAI Grok (API compatible OpenAI) — secret XAI_API_KEY. Vision uniquement :
-// pas de transcription audio branchée (à ajouter si xAI en propose une pour ton compte).
+
+
 import { EntreeImage, ErreurFournisseur, FournisseurIA, detailCle, fetchAvecDelai } from "./types.ts";
 
 export const grok: FournisseurIA = {

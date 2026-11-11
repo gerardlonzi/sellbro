@@ -33,8 +33,6 @@ export const saspay: FournisseurPaiement = {
   async verifier(admin, tx, cle) {
     const entetes = { Authorization: `Bearer ${cle}` };
 
-    // Checkout hébergé : la session porte le statut et, une fois payée, l'id de
-    // la transaction SasPay.
     if (!tx.saspay_transaction_id && tx.checkout_session_id) {
       const r = await fetch(`${BASE}/checkout-sessions/${tx.checkout_session_id}/`, { headers: entetes });
       const corps = await r.json().catch(() => null);

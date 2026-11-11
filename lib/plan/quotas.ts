@@ -7,7 +7,7 @@ export type Plan = {
   id: PlanId;
   nom: string;
   actif: boolean;
-  // null tant que le prix n'a pas été lu depuis la base — aucune valeur en dur.
+  
   prix: number | null;
   dureeEssaiJours: number | null;
   estEssaiGratuit: boolean;
@@ -26,21 +26,21 @@ fournisseurs: boolean;
 depenses: boolean;
 };
 
-// Modèle 3 formules :
-//  - « Gratuit » : après l'essai, sans abonnement. Quotas LIMITÉS (20 produits
-//    par défaut) — toutes les valeurs sont lues depuis la table `plans`, rien
-//    n'est figé ici : ces défauts ne servent qu'en hors ligne sans cache.
-//  - « Starter » : payant, quotas étendus (200 produits par défaut), SANS IA.
-//  - « Premium » : illimité + IA (scan de documents, vocal).
-// Le blocage temporel de l'essai est géré par peutEcrire() / l'expiration.
-// Pendant l'essai (plan « gratuit » + essai actif), les quotas produits et
-// créances ne s'appliquent pas : l'essai donne l'expérience Premium complète.
+
+
+
+
+
+
+
+
+
 export const PLANS_PAR_DEFAUT: Record<PlanId, Plan> = {
   gratuit: {
     id: "gratuit", nom: "Gratuit", actif: true, prix: null, dureeEssaiJours: null, estEssaiGratuit: true,
     quotaVocal: 0, quotaScan: 0, quotaProduits: 20, quotaCreances: null,
-    // Version gratuite : rapports limités à jour/semaine ; mois, semestre et
-    // année affichent le paywall dans le dashboard.
+    
+    
     historiqueJours: null, rapportsMax: "semaine",
     exportComptable: false, sauvegardeCloud: false, multiEmployes: false, supportPrioritaire: false,
     factures: true, fournisseurs: true, depenses: true,
@@ -66,8 +66,8 @@ let planCache: Record<PlanId, Plan> | null = null;
 export async function chargerPlans(): Promise<Record<PlanId, Plan>> {
   if (planCache) return planCache;
 
-  // Hors ligne, l'appel peut rester pendu : timeout pour retomber vite sur
-  // les valeurs par défaut au lieu de bloquer tout l'affichage du plan.
+  
+  
   let data: any[] | null = null;
   let error: any = null;
   try {
@@ -119,7 +119,7 @@ export function reinitialiserCachePlans() {
 const ORDRE_PERIODES = ["jour", "semaine", "mois", "semestre", "annee"] as const;
 
 export function periodesAutorisees(plan: Plan | undefined): typeof ORDRE_PERIODES[number][] {
-  if (!plan) return ["jour", "semaine"]; // valeur de secours pendant le chargement
+  if (!plan) return ["jour", "semaine"]; 
   const indexMax = ORDRE_PERIODES.indexOf(plan.rapportsMax);
   return ORDRE_PERIODES.slice(0, indexMax + 1);
 }

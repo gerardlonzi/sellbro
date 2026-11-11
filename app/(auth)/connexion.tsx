@@ -1,4 +1,4 @@
-// app/(auth)/connexion.tsx
+
 import { useState } from "react";
 import { View, Pressable } from "react-native";
 import { Text } from "@/components/Texte";
@@ -56,23 +56,16 @@ export default function Connexion() {
       return;
     }
 
-    // L'email sert d'affichage hors ligne (Paramètres → Compte) : on le cache
-    // dès la connexion, sans attendre la première visite des réglages.
     await AsyncStorage.setItem("boutika_user_email", email.trim());
     await AsyncStorage.setItem("onboarding_termine", "true");
-    // Connexion (compte existant) ≠ inscription : le popup d'essai affichera
-    // « Bon retour » au lieu de « Bienvenue ».
+
     await AsyncStorage.setItem("bienvenue_retour", "true");
-    // Première connexion (ex. nouvel appareil) : on synchronise les données AVANT
-    // d'entrer, avec un message visible. Sécurité : on n'attend jamais plus de
-    // 20 s (réseau lent) — la sync continue en arrière-plan sinon.
+
     setSyncEnCours(true);
     try {
-      // Plan d'abord : il décide si les données locales peuvent être poussées
-      // et évite d'afficher « essai terminé » à un abonné.
+
       await rafraichirPlan().catch(() => {});
-      // Essai du compte (créé côté serveur si c'est un compte neuf) : écrit le
-      // cache local de CE compte avant d'entrer dans l'app.
+
       await demarrerOuVerifierEssaiGratuit().catch(() => {});
       await Promise.race([
         synchroniserPourUtilisateurCourant(),

@@ -16,7 +16,6 @@ import { router, useFocusEffect } from "expo-router";
 import { versionDonnees } from "@/lib/dataVersion";
 import { useCurrency } from "@/lib/currency/CurrencyProvider";
 
-
 type Client = { nom: string; total: number; nbAchats: number; aCreance: boolean };
 
 export default function Clients() {
@@ -77,13 +76,11 @@ export default function Clients() {
       <View style={{ flexDirection: "row", gap: 8, marginBottom: 10, alignItems: "center", justifyContent: "space-between" }}>
 
       <View style={styles.enteteGauche}>
-         {/* Cet écran n'est plus un onglet mais une page poussée depuis « Plus » :
-            c'est donc un retour, et non le menu des réglages. */}
+
          <Pressable onPress={() => router.back()} hitSlop={10}>
             <Feather name="arrow-left" size={22} color={colors.textPrimary} />
           </Pressable>
           <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary }}>{t("clients_titre", langue)}</Text>
-
 
         </View>
         <View style={{flexDirection:"row", gap: 3}}>
@@ -126,7 +123,6 @@ export default function Clients() {
             ]}
           />
 
-          {/* Bouton fermer */}
           <Pressable
             onPress={() => {
               setRecherche("");
@@ -142,7 +138,6 @@ export default function Clients() {
           </Pressable>
         </View>
       )}
-
 
       {chargement ? (
         <ListeSkeleton />
@@ -169,8 +164,7 @@ export default function Clients() {
                 </View>
                 {c.aCreance && <View style={[styles.pointCreance, { backgroundColor: colors.danger }]} />}
               </Pressable>
-              {/* Colonne montant : largeur fixe + alignement à droite, stable
-                  quelle que soit la longueur du nom. */}
+
               <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "500", marginRight: 10, width: 90, textAlign: "right" }}>{formaterCompact(c.total)}</Text>
               <MenuContextuel actions={[{ label: "Voir historique", icone: "list", onPress: () => router.push({ pathname: "/commandes", params: { client: c.nom } }) }]} />
             </View>
@@ -239,6 +233,5 @@ const styles = StyleSheet.create({
   contenu: {  paddingBottom: 70 },
 
   enteteGauche: { flexDirection: "row", alignItems: "center", gap: 10 },
-
 
 });

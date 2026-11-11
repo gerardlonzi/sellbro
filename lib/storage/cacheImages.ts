@@ -1,14 +1,8 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { estImageLocale } from "./images";
 
-// Cache disque des images distantes (Supabase Storage) : une fois téléchargée
-// (en ligne), l'image reste disponible HORS LIGNE même après fermeture de l'app.
-// Le dossier cache du système survit à la fermeture de l'app (il peut être purgé
-// par l'OS en cas de manque d'espace — dans ce cas l'image est re-téléchargée).
-
 const DOSSIER_CACHE = `${FileSystem.cacheDirectory}images/`;
 
-// Petit hachage stable (djb2) pour nommer les fichiers de cache.
 function hachage(texte: string): string {
   let h = 5381;
   for (let i = 0; i < texte.length; i++) {
@@ -26,7 +20,6 @@ export function cheminCache(uri: string): string {
   return `${DOSSIER_CACHE}${hachage(uri)}.img`;
 }
 
-// Renvoie le fichier local si l'image distante est déjà en cache, sinon null.
 export async function imageDepuisCache(uri: string): Promise<string | null> {
   if (estImageLocale(uri)) return uri;
   try {
@@ -38,7 +31,6 @@ export async function imageDepuisCache(uri: string): Promise<string | null> {
   }
 }
 
-// Télécharge une image distante dans le cache. Renvoie le chemin local ou null.
 export async function telechargerEnCache(uri: string): Promise<string | null> {
   if (estImageLocale(uri)) return uri;
   try {
@@ -51,9 +43,6 @@ export async function telechargerEnCache(uri: string): Promise<string | null> {
   }
 }
 
-// Pré-télécharge des images (appelé après une synchronisation) : les images des
-// produits et le logo seront ainsi disponibles hors ligne avant même d'être
-// affichées une première fois.
 export async function prechargerImages(uris: (string | null | undefined)[]): Promise<void> {
   const distantes = uris.filter((u): u is string => !!u && !estImageLocale(u));
   for (const uri of distantes) {
@@ -61,7 +50,6 @@ export async function prechargerImages(uris: (string | null | undefined)[]): Pro
       const deja = await imageDepuisCache(uri);
       if (!deja) await telechargerEnCache(uri);
     } catch {
-      // Hors ligne : on ignorera, l'image sera mise en cache à l'affichage.
     }
   }
 }

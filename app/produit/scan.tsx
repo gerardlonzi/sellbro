@@ -12,8 +12,6 @@ import { database } from "@/lib/database";
 import { Q } from "@nozbe/watermelondb";
 import { obtenirUserId } from "@/lib/auth/userCache";
 
-// Scanner un code-barres pour retrouver (ou créer) un produit du stock.
-// La correspondance se fait sur le champ "référence" du produit.
 export default function ScannerProduit() {
   const { colors } = useTheme();
   const { langue } = useLangue();
@@ -22,8 +20,7 @@ export default function ScannerProduit() {
   const [lampe, setLampe] = useState(false);
   const insets = useSafeAreaInsets();
   const { width: largeurEcran, height: hauteurEcran } = useWindowDimensions();
-  // Le code-barres est lu sur TOUT l'écran : le cadre n'est qu'un repère,
-  // très large, pas une zone étroite où il faudrait viser.
+
   const CADRE_L = largeurEcran - 28;
   const CADRE_H = Math.round((hauteurEcran - insets.top - insets.bottom) * 0.55);
   const balayage = useRef(new Animated.Value(0)).current;

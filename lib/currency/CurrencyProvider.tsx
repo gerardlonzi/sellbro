@@ -7,7 +7,6 @@ import { convertirDepuisFcfa, DEVISES_PAR_PAYS, chargerTauxDepuisConfig } from "
 
 export type Devise = { code: string; symbole: string; nom: string };
 
-// Uniquement les devises des pays supportés par SasPay (Mobile Money).
 export const DEVISES: Devise[] = [
   { code: "XAF", symbole: "FCFA", nom: "Franc CFA - Afrique Centrale" },
   { code: "XOF", symbole: "FCFA", nom: "Franc CFA - Afrique de l'Ouest" },
@@ -49,7 +48,6 @@ export const DEVISES: Devise[] = [
   { code: "SDG", symbole: "LS", nom: "Livre soudanaise (Soudan)" },
   { code: "ZWD", symbole: "Z$", nom: "Dollar zimbabwéen (Zimbabwe)" },
 
-  // --- Pays Émergents & Asie / Amériques ---
   { code: "BRL", symbole: "R$", nom: "Réal brésilien (Brésil)" },
   { code: "INR", symbole: "₹", nom: "Roupie indienne (Inde)" },
   { code: "CNY", symbole: "¥", nom: "Yuan chinois (Chine)" },
@@ -57,7 +55,6 @@ export const DEVISES: Devise[] = [
   { code: "MXN", symbole: "$", nom: "Peso mexicain (Mexique)" },
   { code: "ARS", symbole: "$", nom: "Peso argentin (Argentine)" },
 
-  // --- International / Majeures ---
   { code: "USD", symbole: "$", nom: "Dollar américain (International / USA / RDC USD / Crypto)" },
   { code: "EUR", symbole: "€", nom: "Euro (Zone Euro / Europe)" },
   { code: "GBP", symbole: "£", nom: "Livre sterling (Royaume-Uni)" },
@@ -75,8 +72,7 @@ type CurrencyContextValue = {
   devise: Devise;
   setDevise: (d: Devise) => void;
   formater: (montant: number) => string;
-  // Variante compacte pour les cartes : abrège les grands montants
-  // (100 000 → « 100K », 1 500 000 → « 1,5M ») au lieu de déborder.
+
   formaterCompact: (montant: number) => string;
 };
 
@@ -84,21 +80,20 @@ const CurrencyContext = createContext<CurrencyContextValue | null>(null);
 const CLE_STOCKAGE = "boutika_devise";
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
-  const [devise, setDeviseState] = useState<Devise>(DEVISES[0]); // FCFA par défaut
+  const [devise, setDeviseState] = useState<Devise>(DEVISES[0]);
   const { langue: langueCourante } = useLangue();
 
   useEffect(() => {
     (async () => {
-      // Charge les taux depuis la base (ou le cache local) avant tout affichage.
+
       await chargerTauxDepuisConfig();
 
-      // 1) Devise explicitement choisie par l'utilisateur.
       const code = await AsyncStorage.getItem(CLE_STOCKAGE);
       if (code) {
         const trouvee = DEVISES.find((d) => d.code === code);
         if (trouvee) { setDeviseState(trouvee); return; }
       }
-      // 2) Sinon, devise déduite du pays sélectionné (jamais FCFA hors zone CFA).
+
       const codePays = await AsyncStorage.getItem("boutika_pays");
       const deviseCode = codePays ? DEVISES_PAR_PAYS[codePays] : undefined;
       if (deviseCode) {
@@ -112,7 +107,6 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
     setDeviseState(d);
     await AsyncStorage.setItem(CLE_STOCKAGE, d.code);
 
-    // Propage le choix à tout le compte (pas juste cet appareil)
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       await supabase.from("profiles").update({ devise: d.code }).eq("id", user.id);
@@ -120,10 +114,9 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   }
 
   function formater(montant: number) {
-    // Les montants sont stockés en FCFA (XAF) ; on convertit vers la devise
-    // locale de l'utilisateur pour ne jamais afficher de FCFA hors zone CFA.
+
     const converti = convertirDepuisFcfa(montant, devise.code);
-    return `${converti.toLocaleString()} ${devise.symbole}`;
+    return `${converti.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${devise.symbole}`;
   }
 
   function formaterCompact(montant: number) {

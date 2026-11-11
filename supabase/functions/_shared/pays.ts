@@ -1,5 +1,5 @@
-// Pays supportés → devise de facturation. Miroir de lib/currency/taux.ts
-// (DEVISES_PAR_PAYS) — à garder synchronisé.
+
+
 export const DEVISE_PAR_PAYS: Record<string, string> = {
   BF: "XOF", BJ: "XOF", CD: "CDF", CI: "XOF", CM: "XAF", GH: "GHS",
   GN: "GNF", KE: "KES", ML: "XOF", MW: "MWK", NE: "XOF", NG: "NGN",

@@ -1,6 +1,5 @@
-// Enveloppe une promesse (ou un thenable Supabase) avec un délai maximum.
-// Indispensable hors ligne : les appels réseau peuvent rester pendus
-// indéfiniment et bloquer tout l'affichage (plan, essai, notifications).
+
+
 export function avecTimeout<T>(p: PromiseLike<T>, ms = 5000): Promise<T> {
   return Promise.race([
     Promise.resolve(p),

@@ -8,11 +8,6 @@ import { useCurrency } from "@/lib/currency/CurrencyProvider";
 import { chargerPlans } from "@/lib/plan/quotas";
 import { useLangue, t } from "@/lib/i18n";
 
-// Modale paywall unique, deux usages :
-//  • essai / abonnement terminé  → on montre Starter ET Premium avec leurs prix
-//    (lus depuis la table `plans`, jamais en dur) ;
-//  • fonction IA (scan / vocal)   → « réservé à Premium », y compris pour un
-//    abonné Starter, avec le prix Premium.
 export function PaywallPopup() {
   const { expire: abonnementExpire } = useAbonnement();
   const essai = useEssai();
@@ -39,8 +34,6 @@ export function PaywallPopup() {
   const estStarter = planId === "starter";
   const estPremium = planId === "premium";
 
-  // Un Premium n'a jamais de paywall. Un Starter n'en voit que pour l'IA.
-  // (Un abonné payant ne doit jamais lire « essai gratuit terminé ».)
   if (estPremium) return null;
   if (!estIA && essai.estPremium) return null;
 

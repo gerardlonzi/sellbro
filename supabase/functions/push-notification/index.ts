@@ -1,23 +1,11 @@
-// Edge Function Supabase : notification push INSTANTANÉE via Expo Push.
-//
-// Déploiement :
-//   supabase functions deploy push-notification
-//
-// Puis dans le Dashboard Supabase → Database → Webhooks → Create :
-//   - Table : notifications
-//   - Events : INSERT
-//   - Type : Supabase Edge Function → push-notification
-//
-// À chaque alerte insérée (rupture, stock faible, créance en retard), le
-// destinataire reçoit une notification push immédiatement, même app fermée.
-// Le message est traduit selon profiles.langue.
+
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 type EnregistrementNotif = {
   user_id: string;
   type: string;
-  message: string; // nom du produit / du client (stocké sans traduction)
+  message: string;
 };
 
 const TEXTES: Record<string, { fr: [string, string]; en: [string, string] }> = {

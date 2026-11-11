@@ -6,10 +6,6 @@ import {
   PlusJakartaSans_800ExtraBold,
 } from "@expo-google-fonts/plus-jakarta-sans";
 
-// Police de l'app : Plus Jakarta Sans (moderne, très lisible sur petits
-// écrans, chiffres nets pour les montants). Sur Android, une police
-// personnalisée n'a pas de gras « synthétique » propre : chaque graisse est
-// donc une famille distincte, choisie ici à partir du `fontWeight` demandé.
 export const POLICES_A_CHARGER = {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
@@ -27,7 +23,6 @@ export function familleDepuisPoids(poids?: string | number): string {
   return "PlusJakartaSans_400Regular";
 }
 
-// Échelle typographique : à utiliser pour les nouveaux écrans.
 export const TYPO = {
   titreEcran: { fontSize: 26, fontWeight: "800" as const, letterSpacing: -0.4 },
   titre: { fontSize: 20, fontWeight: "700" as const, letterSpacing: -0.2 },

@@ -7,8 +7,6 @@ import { Apparition, PressableAnime } from "@/components/anim";
 import { Skeleton } from "@/components/UI";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-// État vide soigné : grande pastille dégradée qui flotte doucement, titre clair,
-// phrase d'aide et (optionnel) bouton d'action directe.
 export function EtatVide({
   icone,
   titre,
@@ -58,7 +56,6 @@ export function EtatVide({
   );
 }
 
-// Chargement de liste : lignes fantômes qui pulsent, plutôt qu'un spinner seul.
 export function ListeSkeleton({ lignes = 6 }: { lignes?: number }) {
   const { colors } = useTheme();
   return (

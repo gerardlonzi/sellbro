@@ -40,13 +40,12 @@ type Stats = {
   topProduits: { nom: string; ventes: number; montant: number }[];
   topRevenus: { nom: string; montant: number; ventes: number }[];
   topClients: { nom: string; montant: number }[];
-  // Liste brute des ventes de la période, pour le rapport téléchargeable.
+
   ventesListe: { date: Date; produit: string; client: string; quantite: number; montant: number; paiement: string }[];
 };
 
 const STATS_VIDES: Stats = { ca: 0, ventes: 0, produitsVendus: 0, benefice: 0, depenses: 0, achats: 0, parPaiement: {}, parCategorie: [], topProduits: [], topRevenus: [], topClients: [], ventesListe: [] };
 
-// Valeurs de la période précédente, pour les flèches de tendance.
 type Tendance = { ca: number; ventes: number; benefice: number };
 const TENDANCE_VIDE: Tendance = { ca: 0, ventes: 0, benefice: 0 };
 
@@ -59,7 +58,6 @@ function Fleche({ actuel, precedent }: { actuel: number; precedent: number }) {
   return <Feather name="minus" size={13} color={colors.textMuted} />;
 }
 
-// Variation en % entre deux périodes (null si pas de base de comparaison).
 function variationPct(actuel: number, precedent: number): { pct: number | null; hausse: boolean | null } {
   if (actuel === precedent) return { pct: 0, hausse: null };
   if (precedent <= 0) return { pct: null, hausse: actuel > 0 };
@@ -78,7 +76,6 @@ function LigneBrief({ icone, couleur, fond, texte }: { icone: keyof typeof Feath
   );
 }
 
-// État vide à l'intérieur d'une carte : icône douce + message.
 function VideCarte({ icone, texte }: { icone: keyof typeof Feather.glyphMap; texte: string }) {
   const { colors } = useTheme();
   return (
@@ -97,11 +94,7 @@ export default function Dashboard() {
   const { formaterCompact } = useCurrency();
   const { plan, planId } = usePlanActuel();
   const essai = useEssai();
-  // Plan « effectif » : pendant l'essai (TRIAL) ou en PRO, l'utilisateur a un
-  // accès complet aux périodes (rapportsMax = annee). En FREE, on applique le plan réel.
-  // Base = plan réel, ou le plan gratuit par défaut si le plan n'est pas encore
-  // chargé (hors ligne / premier lancement) — sinon `undefined` verrouillait
-  // mois/semestre/année avec paywall même pendant l'essai.
+
   const planEffectif =
     essai.statut !== "FREE"
       ? { ...(plan ?? PLANS_PAR_DEFAUT.gratuit), rapportsMax: "annee" as const }
@@ -118,7 +111,7 @@ export default function Dashboard() {
   const [afficherDatePicker, setAfficherDatePicker] = useState<"debut" | "fin" | null>(null);
   const [chargement, setChargement] = useState(true);
   const [generationRapport, setGenerationRapport] = useState(false);
-  // Onglet actif : l'aperçu classique ou les analyses « Prévisions ».
+
   const [onglet, setOnglet] = useState<"apercu" | "previsions">("apercu");
   const [baisses, setBaisses] = useState<BaisseVente[]>([]);
   const [relances, setRelances] = useState<RelanceClient[]>([]);
@@ -126,24 +119,16 @@ export default function Dashboard() {
   const [brief, setBrief] = useState<MorningBrief | null>(null);
   const { showToast } = useToast();
   const {pret: planPret } = usePlanActuel();
-  const estPremium = planId !== "gratuit"; // tout plan payant (starter/premium) = accès « PRO »
+  const estPremium = planId !== "gratuit";
 
-
-
-  // Si l'essai expire (passage en « free mode »), on réinitialise le filtre
-  // personnalisé pour masquer les cartes de dates.
   useEffect(() => {
-    // `verifie` est indispensable ici : tant qu'on ignore le statut, `actif`
-    // vaut false et le filtre personnalisé serait remis à zéro à tort.
+
     if (essai.verifie && !essai.estPremium && !essai.actif) {
       setPersonnalise(false);
       setAfficherDatePicker(null);
     }
   }, [essai.verifie, essai.estPremium, essai.actif]);
 
-  // Ne recalcule au focus que si les données ont VRAIMENT changé
-  // (versionDonnees) ou si les filtres ont changé — avant, chaque passage sur
-  // l'onglet relançait tout le calcul, même sans modification.
   const derniereVersion = useRef<number | null>(null);
   const derniersFiltres = useRef<string>("");
 
@@ -162,8 +147,6 @@ export default function Dashboard() {
     }, [periode, personnalise, debutPerso, finPerso])
   );
 
-  // Recharge aussi dès qu'une sync/écriture modifie les données pendant que
-  // l'écran est ouvert (même pattern que l'accueil).
   useEffect(() => {
     return sAbonnerModifications(() => {
       derniereVersion.current = versionDonnees();
@@ -173,8 +156,7 @@ export default function Dashboard() {
 
   async function calculerStats() {
     setChargement(true);
-    // Bornes du filtre personnalisé : la date de début à minuit, la date de fin
-    // à 23:59:59 (sinon un filtre « du 11 au 11 » exclut toute la journée du 11).
+
     const debut = personnalise
       ? new Date(debutPerso.getFullYear(), debutPerso.getMonth(), debutPerso.getDate(), 0, 0, 0, 0)
       : plageDates(periode).debut;
@@ -187,12 +169,9 @@ export default function Dashboard() {
     const tousLesVentes = await database.get("ventes").query(Q.where("user_id", userId)).fetch();
     const ventes = (tousLesVentes as any[]).filter((v) => v.creeLe >= debut && v.creeLe <= fin);
 
-    // Produits chargés AVANT les bénéfices : le calcul réel a besoin du prix d'achat.
     const tousLesProduits = await database.get("produits").query(Q.where("user_id", userId)).fetch();
     const produitsParId = new Map((tousLesProduits as any[]).map((p) => [p.id, p]));
 
-    // Période précédente (pour les flèches de tendance). Calculée sur les mêmes
-    // données déjà chargées, donc sans requête supplémentaire.
     let precCa = 0, precVentes = 0, precBenefice = 0;
     if (!personnalise) {
       const prec = plagePrecedente(periode);
@@ -206,8 +185,6 @@ export default function Dashboard() {
     setRuptures((tousLesProduits as any[]).filter((p) => p.quantiteStock === 0).length);
     setAlertes((tousLesProduits as any[]).filter((p) => p.quantiteStock > 0 && p.quantiteStock <= p.seuilAlerte).length);
 
-    // Analyses « Prévisions » : calculées sur TOUT l'historique (pas seulement
-    // la période affichée), donc avant le filtre de dates ci-dessous.
     const toutesLesCreances = await database.get("creances_dettes").query(Q.where("user_id", userId)).fetch();
     const ventesBrutes = tousLesVentes as any[];
     const produitsBruts = tousLesProduits as any[];
@@ -216,7 +193,6 @@ export default function Dashboard() {
     setPrevisionsStock(analyserPrevisionsStock(ventesBrutes, produitsBruts));
     setBrief(construireMorningBrief(ventesBrutes, produitsBruts, toutesLesCreances as any[]));
 
-    // Mouvements de stock : toujours chargés, indépendamment des ventes.
     const tousLesMouvements = await database
       .get("mouvements_stock")
       .query(Q.where("user_id", userId), Q.sortBy("cree_le", Q.desc))
@@ -232,9 +208,6 @@ export default function Dashboard() {
       }))
     );
 
-    // Dépenses et achats de la période : même filtre de dates que les ventes.
-    // Chargés AVANT le cas « 0 vente » : le dashboard doit montrer les dépenses
-    // même sans vente sur la période.
     const [toutesLesDepenses, tousLesAchats] = await Promise.all([
       database.get("depenses").query(Q.where("user_id", userId)).fetch(),
       database.get("achats").query(Q.where("user_id", userId)).fetch(),
@@ -277,8 +250,6 @@ export default function Dashboard() {
     const topRevenus = Object.entries(parProduitMap).map(([nom, d]) => ({ nom, ...d })).sort((a, b) => b.montant - a.montant).slice(0, 5);
     const topClients = Object.entries(parClientMap).map(([nom, montant]) => ({ nom, montant })).sort((a, b) => b.montant - a.montant).slice(0, 5);
 
-    // « Ventes » = nombre de transactions (regroupées par transactionId) ;
-    // « Produits vendus » = total des unités.
     const transactions = new Set(
       (ventes as any[]).map((v) => {
         try { return JSON.parse(v.donneesSupplementairesJson || "{}").transactionId ?? v.id; }
@@ -287,7 +258,6 @@ export default function Dashboard() {
     );
     const produitsVendus = ventes.reduce((s, v) => s + (v.quantite || 0), 0);
 
-    // Liste détaillée des ventes (la plus récente d'abord) pour le rapport PDF.
     const ventesListe = [...ventes]
       .sort((a, b) => b.creeLe.getTime() - a.creeLe.getTime())
       .map((v) => ({
@@ -305,17 +275,12 @@ export default function Dashboard() {
 
   const maxCategorie = Math.max(1, ...stats.parCategorie.map((c) => c.montant));
 
-  // Pourcentage de variation, avec signe : « +12 % » / « -5 % ». Renvoie null
-  // si la période précédente est à zéro (division impossible — on n'affiche
-  // alors rien plutôt qu'un « +∞ % » absurde).
   function variation(actuel: number, precedent: number): string | null {
     if (precedent <= 0) return null;
     const pct = Math.round(((actuel - precedent) / precedent) * 100);
     return `${pct > 0 ? "+" : ""}${pct} %`;
   }
 
-  // Rapport complet de la période affichée : tous les indicateurs, les tops,
-  // les répartitions, les mouvements de stock et le détail de chaque vente.
   async function genererRapport() {
     if (generationRapport) return;
     setGenerationRapport(true);
@@ -334,8 +299,7 @@ export default function Dashboard() {
         [t("dashboard_ruptures", langue), ruptures],
         [t("dashboard_stock_faible", langue), alertes],
       ];
-      // L'évolution n'a de sens que sur une période standard (pas de
-      // « période précédente » définie pour une plage personnalisée).
+
       if (!personnalise) {
         const evol = [variation(stats.ca, precedente.ca), variation(stats.ventes, precedente.ventes), variation(stats.benefice, precedente.benefice)]
           .filter(Boolean)
@@ -390,17 +354,12 @@ export default function Dashboard() {
           <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary }}>{t("dashboard_titre", langue)}</Text>
         </View>
         <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-        {!planPret || !essai.planVerifie ? (
-            // Tant que le statut n'est pas vérifié, on n'affiche ni le badge
-            // Pro ni le bouton « Passer Pro » — sinon ce dernier clignotait à
-            // tort pour un abonné au démarrage.
+        {!planPret ? (
             <ActivityIndicator size="small" color={colors.textMuted} />
-          ) : (estPremium || essai.actif) ? (
+          ) : !essai.planVerifie ? null : (estPremium || essai.actif) ? (
             <>
             <Badge texte={t("version_pro", langue)} type="pro" />
-            {/* Le bouton génère le rapport de la période affichée, au lieu de
-                renvoyer vers l'écran d'export : le rapport doit contenir tout
-                ce que le dashboard montre. */}
+
             <BoutonRapport onPress={genererRapport} enCours={generationRapport} />
             </>
           ) : (
@@ -411,7 +370,6 @@ export default function Dashboard() {
         </View>
       </View>
 
-      {/* Onglets Aperçu / Prévisions */}
       <View style={[styles.onglets, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {(["apercu", "previsions"] as const).map((o) => (
           <Pressable
@@ -430,7 +388,7 @@ export default function Dashboard() {
       {onglet === "apercu" && (
       <View>
         <SelecteurPeriode
-        
+
           periode={periode}
           onChange={setPeriode}
           plan={planEffectif}
@@ -444,7 +402,6 @@ export default function Dashboard() {
             setPersonnalise(!personnalise);
           }}
         />
-
 
         {personnalise && (
           <View style={styles.blocPersonnalise}>
@@ -486,7 +443,7 @@ export default function Dashboard() {
             </View>
           ) : (
             <View style={{ marginTop: 4, paddingBottom: 24 }}>
-              {/* Brief du matin : résumé automatique, ligne par ligne avec icône. */}
+
               {brief && (
                 <CarteSection icone="sun" ton="ambre" titre={t("brief_titre", langue)} style={{ marginTop: 8 }}>
                   {brief.nbRisquesRupture > 0 && (
@@ -514,7 +471,6 @@ export default function Dashboard() {
                 </CarteSection>
               )}
 
-              {/* Baisses de ventes */}
               <CarteSection icone="trending-down" ton="rose" titre={t("prev_baisses_titre", langue)} delai={70}>
                 {baisses.length === 0 ? (
                   <VideCarte icone="check-circle" texte={t("prev_vide_baisses", langue)} />
@@ -540,7 +496,6 @@ export default function Dashboard() {
                 )}
               </CarteSection>
 
-              {/* Relances clients (WhatsApp) */}
               <CarteSection icone="message-circle" ton="vert" titre={t("prev_relances_titre", langue)} delai={140}>
                 {relances.length === 0 ? (
                   <VideCarte icone="users" texte={t("prev_vide_relances", langue)} />
@@ -568,7 +523,6 @@ export default function Dashboard() {
                 )}
               </CarteSection>
 
-              {/* Prévision de stock */}
               <CarteSection icone="package" ton="ambre" titre={t("prev_stock_titre", langue)} delai={210}>
                 {previsionsStock.length === 0 ? (
                   <VideCarte icone="check-circle" texte={t("prev_vide_stock", langue)} />

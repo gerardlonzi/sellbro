@@ -15,11 +15,9 @@ const LIGNES = [
   { cle: "notif_echeance_proche_active", labelCle: "notif_echeance_proche" },
 ];
 
-// Heures de rappel proposées (7h → 21h).
 const HEURES_PROPOSEES = [7, 9, 12, 13, 15, 18, 20, 21];
 
-// Horaires proposés pour le Morning Brief (en minutes depuis minuit).
-const HEURES_BRIEF = [360, 390, 420, 450, 480, 510, 540]; // 6h → 9h par 30 min
+const HEURES_BRIEF = [360, 390, 420, 450, 480, 510, 540];
 
 export default function ReglagesNotifications() {
   const { colors } = useTheme();
@@ -27,7 +25,7 @@ export default function ReglagesNotifications() {
   const [etats, setEtats] = useState<Record<string, boolean>>({});
   const [heures, setHeures] = useState<number[]>([9, 13, 18]);
   const [briefActif, setBriefActif] = useState(true);
-  const [briefHeure, setBriefHeure] = useState(450); // 7h30 par défaut
+  const [briefHeure, setBriefHeure] = useState(450);
 
   useEffect(() => {
     (async () => {
@@ -58,7 +56,7 @@ export default function ReglagesNotifications() {
   }
 
   function replanifier() {
-    // Re-planifie immédiatement les notifications selon les nouveaux réglages.
+
     verifierAlertesEtNotifier().catch(() => {});
   }
 
@@ -73,7 +71,7 @@ export default function ReglagesNotifications() {
     const actives = heures.includes(heure)
       ? heures.filter((h) => h !== heure)
       : [...heures, heure].sort((a, b) => a - b);
-    // Au moins une heure doit rester active, sinon plus aucun rappel.
+
     if (actives.length === 0) return;
     setHeures(actives);
     await sauverPreference(CLE_HEURES_NOTIF, JSON.stringify(actives));
@@ -92,7 +90,6 @@ export default function ReglagesNotifications() {
         ))}
       </Carte>
 
-      {/* Choix des heures de rappel : chaque heure active = 1 notification/jour. */}
       <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "500", marginTop: 18, marginBottom: 8 }}>
         {t("notif_heures_titre", langue)}
       </Text>
@@ -119,7 +116,6 @@ export default function ReglagesNotifications() {
         {t("notif_heures_aide", langue)(heures.length)}
       </Text>
 
-      {/* Morning Brief : résumé automatique chaque matin. */}
       <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "500", marginTop: 18, marginBottom: 8 }}>
         {t("brief_titre", langue)}
       </Text>

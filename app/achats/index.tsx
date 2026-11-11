@@ -1,8 +1,9 @@
 import { useState, useCallback } from "react";
-import { View, ScrollView, StyleSheet, ActivityIndicator } from "react-native";
+import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable } from "react-native";
 import { EtatVide, ListeSkeleton } from "@/components/EtatVide";
 import { Text } from "@/components/Texte";
 import { router, useFocusEffect } from "expo-router";
+import { useRechargerSiModifie } from "@/lib/useRechargerSiModifie";
 import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { useLangue, t } from "@/lib/i18n";
@@ -22,11 +23,7 @@ export default function Achats() {
   const [achats, setAchats] = useState<Achat[]>([]);
   const [chargement, setChargement] = useState(true);
 
-  useFocusEffect(
-    useCallback(() => {
-      charger();
-    }, [])
-  );
+  useRechargerSiModifie(charger, []);
 
   async function charger() {
     setChargement(true);
@@ -62,13 +59,13 @@ export default function Achats() {
       ) : (
         <ScrollView>
           {achats.map((a) => (
-            <View key={a.id} style={[styles.ligne, { borderBottomColor: colors.border }]}>
+            <Pressable key={a.id} disabled={!a.fournisseur_nom} onPress={() => router.push(`/fournisseurs/${encodeURIComponent(a.fournisseur_nom!)}` as any)} style={[styles.ligne, { borderBottomColor: colors.border }]}>
               <View>
-                <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "500" }}>{a.fournisseur_nom ?? "Fournisseur"}</Text>
+                <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "500" }}>{a.fournisseur_nom ?? "Fournisseur"}{a.fournisseur_nom ? " ›" : ""}</Text>
                 <Text style={{ color: colors.textMuted, fontSize: 11 }}>{new Date(a.cree_le).toLocaleDateString(langue === "fr" ? "fr-FR" : "en-US")}</Text>
               </View>
               <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "500" }}>{formaterCompact(a.montant)}</Text>
-            </View>
+            </Pressable>
           ))}
         </ScrollView>
       )}

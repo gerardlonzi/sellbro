@@ -3,10 +3,6 @@ import { avecTimeout } from "@/lib/timeout";
 import { ExtractedDocument, ResultatAnalyse } from "../types";
 import { DocumentAIProvider, SpeechToTextProvider } from "./DocumentAIProvider";
 
-// Fournisseur MVP : l'app appelle l'Edge Function Supabase, qui seule
-// connaît la clé OpenAI (§14 — JAMAIS de clé API dans l'app mobile).
-//
-//   React Native → Edge Function « analyser-document » → OpenAI
 export class OpenAIEdgeProvider implements DocumentAIProvider {
   async analyzeDocument(input: {
     imageBase64: string;
@@ -26,7 +22,7 @@ export class OpenAIEdgeProvider implements DocumentAIProvider {
           },
           headers: { Authorization: `Bearer ${session.access_token}` },
         }),
-        60000
+        90000
       );
 
       if (error) return { ok: false, erreur: await classerErreur(error) };
@@ -37,15 +33,13 @@ export class OpenAIEdgeProvider implements DocumentAIProvider {
         scanId: typeof (data as any).scanId === "string" ? (data as any).scanId : undefined,
       };
     } catch (e: any) {
-      // Délai dépassé ou coupure : c'est un problème de connexion, pas de photo.
+
       console.warn("analyser-document :", e?.message ?? e);
       return { ok: false, erreur: "hors_ligne" };
     }
   }
 }
 
-// Transforme l'erreur de supabase.functions.invoke en cause RÉELLE.
-// FunctionsHttpError : le corps JSON de la fonction est dans error.context (Response).
 export async function classerErreur(error: any): Promise<"quota" | "reserve" | "hors_ligne" | "serveur" | "session"> {
   if (error?.name === "FunctionsFetchError") return "hors_ligne";
   let corps: any = null;
@@ -56,7 +50,7 @@ export async function classerErreur(error: any): Promise<"quota" | "reserve" | "
   if (code === "reserve_premium") return "reserve";
   if (code === "quota_epuise") return "quota";
   if (code === "non_authentifie") return "session";
-  console.warn("Erreur fonction IA :", error?.name, error?.context?.status, code);
+  console.warn("Erreur fonction IA :", error?.name, error?.context?.status, code, JSON.stringify(corps?.detail ?? ""));
   return "serveur";
 }
 

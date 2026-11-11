@@ -6,8 +6,6 @@ import { Feather } from "@expo/vector-icons";
 import { Text } from "@/components/Texte";
 import { PressableAnime } from "@/components/anim";
 
-// Ombre douce commune : profondeur discrète en clair, quasi invisible en
-// sombre (c'est la bordure qui structure alors la carte).
 export function ombre(colors: { ombre: string }, niveau: 1 | 2 | 3 = 1): ViewStyle {
   const n = { 1: { o: 0.06, r: 8, y: 2, e: 2 }, 2: { o: 0.1, r: 16, y: 6, e: 5 }, 3: { o: 0.16, r: 28, y: 12, e: 12 } }[niveau];
   return Platform.select<ViewStyle>({
@@ -41,7 +39,6 @@ export function Badge({ texte, type = "neutre" }: { texte: string; type?: "succe
   );
 }
 
-// Bouton principal : dégradé teal, rebond à l'appui, ombre colorée.
 export function BoutonPrimaire({
   texte,
   onPress,

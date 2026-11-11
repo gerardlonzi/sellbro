@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Alert, Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -19,11 +19,8 @@ import { chargerCandidatsProduits } from "@/lib/scanner/candidats";
 import { obtenirUserId } from "@/lib/auth/userCache";
 import { useAccesIA } from "@/lib/ia/useAccesIA";
 import { peutEcrire } from "@/lib/trial/gate";
+import { compterUsageIA } from "@/lib/plan/usageIA";
 import { afficherPaywall } from "@/lib/trial/paywall";
-
-// Écran « Scanner une facture » : photo → prétraitement → analyse IA →
-// écran de validation. L'IA n'écrit JAMAIS dans la base : elle ne fait que
-// comprendre le document ; l'utilisateur valide ensuite.
 
 const provider = new OpenAIEdgeProvider();
 
@@ -37,15 +34,12 @@ export default function ScannerDocument() {
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { width: largeurEcran, height: hauteurEcran } = useWindowDimensions();
-  // Cadre quasi plein écran : on peut photographier un document entier (A4,
-  // long ticket) sans le viser dans un petit carré. Les marges laissent la
-  // place à l'en-tête et aux commandes.
+
   const CADRE_L = largeurEcran - 28;
   const CADRE_H = hauteurEcran - (insets.top + 70) - (Math.max(insets.bottom, 16) + 210);
   const cameraRef = useRef<CameraView>(null);
   const { accesScan } = useAccesIA();
 
-  // Ligne de balayage qui monte et descend dans le cadre.
   const balayage = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const boucle = Animated.loop(
@@ -59,7 +53,6 @@ export default function ScannerDocument() {
   }, [balayage, traitement]);
   const declencheur = usePulsation(!traitement, 1600, 0, 1);
 
-  // Message de progression pendant l'analyse.
   const [etapeTexte, setEtapeTexte] = useState(0);
   useEffect(() => {
     if (!traitement) return setEtapeTexte(0);
@@ -89,8 +82,6 @@ export default function ScannerDocument() {
     );
   }
 
-  // Prétraitement : assez de résolution pour lire les caractères, sans envoyer
-  // une photo de plusieurs Mo.
   async function pretraiter(uri: string): Promise<{ base64: string; typeMime: string } | null> {
     try {
       const resultat = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: CONFIG_SCANNER.image.largeurMax } }], {
@@ -99,7 +90,7 @@ export default function ScannerDocument() {
         base64: true,
       });
       if (!resultat.base64) return null;
-      // Fichier quasi vide = photo noire / illisible : on n'appelle pas l'IA.
+
       if (resultat.base64.length < 8000) return null;
       if (resultat.base64.length * 0.75 > CONFIG_SCANNER.image.tailleMaxOctets) {
         const plusLegere = await ImageManipulator.manipulateAsync(
@@ -116,8 +107,7 @@ export default function ScannerDocument() {
   }
 
   async function verifierAcces(): Promise<boolean> {
-    // Accès IA (Premium ou essai actif) ET écriture autorisée : sinon paywall
-    // AVANT la photo. Le quota est re-vérifié côté serveur.
+
     if (!accesScan || !(await peutEcrire())) {
       afficherPaywall(langue, () => router.push("/premium"), { raison: "ia" });
       return false;
@@ -131,26 +121,23 @@ export default function ScannerDocument() {
 
     const image = await pretraiter(uri);
     if (!image) {
-      // Échec de préparation sur l'appareil : on ne prétend PAS que la photo est floue.
+
       setTraitement(false);
       showToast(t("scan_image_non_traitee", langue), "error");
       return;
     }
 
-    // Contexte (§20) : seulement quelques noms de produits pour aider l'IA à
-    // lire les libellés — jamais toute la base.
     const userId = await obtenirUserId();
     const candidats = userId ? await chargerCandidatsProduits(userId).catch(() => []) : [];
     const resultat = await provider.analyzeDocument({ imageBase64: image.base64, typeMime: image.typeMime, contexte: { candidatsProduits: candidats } });
     setTraitement(false);
 
     if (!resultat.ok) {
-      // Chaque cause a son message : on ne dit « floue » que si l'IA l'a constaté.
+
       if (resultat.erreur === "reserve") {
         afficherPaywall(langue, () => router.push("/premium"), { raison: "ia" });
       } else if (resultat.erreur === "quota") {
-        showToast(t("scan_quota_epuise", langue), "error");
-        afficherPaywall(langue, () => router.push("/premium"));
+        Alert.alert(t("quota_atteint_titre", langue), t("quota_atteint", langue));
       } else if (resultat.erreur === "hors_ligne") {
         showToast(t("erreur_ia_hors_ligne", langue), "error");
       } else if (resultat.erreur === "session") {
@@ -163,8 +150,7 @@ export default function ScannerDocument() {
 
     const { document, scanId } = resultat;
     if (document.documentType === "unknown" && document.items.length === 0 && document.expenses.length === 0) {
-      // Rien d'exploitable : on explique avec la cause jugée par l'IA, sinon un
-      // message neutre (sans accuser la photo).
+
       const cause = document.imageIssue;
       const cle =
         cause === "blurry" ? "scan_flou"
@@ -177,6 +163,7 @@ export default function ScannerDocument() {
       return;
     }
 
+    compterUsageIA("scan");
     definirScanEnCours({ document, imageUri: uri, scanId, source: "scan" });
     router.push("/scan-facture/validation");
   }
@@ -204,11 +191,9 @@ export default function ScannerDocument() {
     <View style={styles.container}>
       <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" enableTorch={lampe} />
 
-      {/* Dégradés légers en haut et en bas : lisibilité des commandes, sans masquer l'image */}
       <LinearGradient colors={["rgba(0,0,0,0.55)", "transparent"]} style={styles.degradeHaut} pointerEvents="none" />
       <LinearGradient colors={["transparent", "rgba(0,0,0,0.7)"]} style={styles.degradeBas} pointerEvents="none" />
 
-      {/* En-tête */}
       <View style={[styles.entete, { paddingTop: insets.top + 8 }]}>
         <Pressable onPress={() => router.back()} hitSlop={10} style={styles.rond}>
           <Feather name="x" size={20} color="#fff" />
@@ -219,20 +204,18 @@ export default function ScannerDocument() {
         </Pressable>
       </View>
 
-      {/* Cadre + coins + ligne de balayage */}
       <View style={[styles.zoneCadre, { top: insets.top + 60, bottom: Math.max(insets.bottom, 16) + 200 }]} pointerEvents="none">
         <View style={{ width: CADRE_L, height: CADRE_H }}>
           {coin({ top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 18 })}
           {coin({ top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 18 })}
           {coin({ bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 18 })}
           {coin({ bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 18 })}
-          <Animated.View style={[styles.ligneScan, { transform: [{ translateY: balayage.interpolate({ inputRange: [0, 1], outputRange: [8, CADRE_H - 12] }) }] }]}>
+          {!traitement && <Animated.View style={[styles.ligneScan, { transform: [{ translateY: balayage.interpolate({ inputRange: [0, 1], outputRange: [8, CADRE_H - 12] }) }] }]}>
             <LinearGradient colors={["rgba(47,208,174,0)", "#2FD0AE", "rgba(47,208,174,0)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
-          </Animated.View>
+          </Animated.View>}
         </View>
       </View>
 
-      {/* Conseils */}
       {!traitement && !illisible && (
         <View style={styles.conseils} pointerEvents="none">
           {[["layers", "scan_conseil_1"], ["sun", "scan_conseil_2"], ["maximize", "scan_conseil_3"]].map(([ic, cle]) => (
@@ -244,7 +227,6 @@ export default function ScannerDocument() {
         </View>
       )}
 
-      {/* Commandes */}
       {!traitement && !illisible && (
         <View style={[styles.commandes, { paddingBottom: Math.max(insets.bottom, 16) + 14 }]}>
           <Pressable onPress={importerDepuisGalerie} style={styles.cmdLateral}>
@@ -267,21 +249,15 @@ export default function ScannerDocument() {
         </View>
       )}
 
-      {/* Analyse en cours */}
       {traitement && (
         <View style={styles.overlay}>
           <LinearGradient colors={["rgba(7,24,21,0.55)", "rgba(7,24,21,0.9)"]} style={StyleSheet.absoluteFill} />
-          <Animated.View style={{ transform: [{ scale: declencheur.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }}>
-            <LinearGradient colors={["#2FD0AE", "#14917A"]} style={styles.orbeAnalyse}>
-              <Feather name="file-text" size={34} color="#fff" />
-            </LinearGradient>
-          </Animated.View>
+          <AnalyseAnimee />
           <Text style={{ color: "#fff", fontSize: 17, fontWeight: "800", marginTop: 22 }}>{messagesAnalyse[etapeTexte]}</Text>
           <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 12.5, marginTop: 6 }}>{t("scan_attente", langue)}</Text>
         </View>
       )}
 
-      {/* Document difficile à lire */}
       {!traitement && illisible && (
         <View style={styles.overlay}>
           <LinearGradient colors={["rgba(7,24,21,0.8)", "rgba(7,24,21,0.95)"]} style={StyleSheet.absoluteFill} />
@@ -297,6 +273,40 @@ export default function ScannerDocument() {
           </PressableAnime>
         </View>
       )}
+    </View>
+  );
+}
+
+function AnalyseAnimee() {
+  const rotation = useRef(new Animated.Value(0)).current;
+  const lignes = useRef([0, 1, 2, 3, 4].map(() => new Animated.Value(0))).current;
+  useEffect(() => {
+    const spin = Animated.loop(Animated.timing(rotation, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true }));
+    spin.start();
+    const remplir = Animated.loop(
+      Animated.sequence([
+        Animated.stagger(260, lignes.map((l) => Animated.timing(l, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }))),
+        Animated.delay(500),
+        Animated.parallel(lignes.map((l) => Animated.timing(l, { toValue: 0, duration: 250, useNativeDriver: true }))),
+      ])
+    );
+    remplir.start();
+    return () => { spin.stop(); remplir.stop(); };
+  }, [rotation, lignes]);
+  const angle = rotation.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
+  const largeurs = [0.9, 0.65, 0.8, 0.5, 0.7];
+  return (
+    <View style={{ width: 190, height: 190, alignItems: "center", justifyContent: "center" }}>
+      <Animated.View style={{ position: "absolute", width: 190, height: 190, transform: [{ rotate: angle }] }}>
+        <View style={{ width: 190, height: 190, borderRadius: 95, borderWidth: 2, borderColor: "rgba(47,208,174,0.25)" }} />
+        <View style={{ position: "absolute", top: -6, left: 83, width: 14, height: 14, borderRadius: 7, backgroundColor: "#2FD0AE" }} />
+        <View style={{ position: "absolute", bottom: 14, right: 14, width: 9, height: 9, borderRadius: 5, backgroundColor: "#7CE8D2" }} />
+      </Animated.View>
+      <View style={{ width: 104, height: 128, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.96)", padding: 12, justifyContent: "center", gap: 9 }}>
+        {lignes.map((l, i) => (
+          <Animated.View key={i} style={{ height: 6, borderRadius: 3, backgroundColor: i === 0 ? "#14917A" : "#B8C7C3", width: `${largeurs[i] * 100}%`, opacity: l, transform: [{ scaleX: l }] }} />
+        ))}
+      </View>
     </View>
   );
 }

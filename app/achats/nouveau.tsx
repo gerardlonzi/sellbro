@@ -62,8 +62,6 @@ export default function NouvelAchat() {
   const [nouveauFournisseurTel, setNouveauFournisseurTel] = useState("");
   const [creationFournisseur, setCreationFournisseur] = useState(false);
 
-  // Ouvre le sélecteur de fournisseurs : la liste existante est chargée, et on
-  // peut créer un nouveau fournisseur (nom + téléphone) depuis ce modal.
   async function ouvrirSelecteurFournisseur() {
     const userId = await obtenirUserId();
     if (!userId) return;
@@ -74,8 +72,6 @@ export default function NouvelAchat() {
     setSelecteurFournisseurOuvert(true);
   }
 
-  // Crée un VRAI fournisseur (il apparaîtra dans la page Fournisseurs) avec le
-  // téléphone — nécessaire pour les relances et la dette en cas de crédit.
   async function creerFournisseur() {
     const nomNet = nouveauFournisseurNom.trim();
     if (!nomNet) {
@@ -110,7 +106,7 @@ export default function NouvelAchat() {
       });
       await enregistrerActivite("fournisseur", "ajout", `Fournisseur ajouté : ${nomNet}`);
       synchroniserPourUtilisateurCourant().catch(() => {});
-      // Ajoute à la liste locale et sélectionne ce fournisseur.
+
       setFournisseurs((actuels) => [...actuels, { id: cree.id, nom: nomNet, telephone: telephoneComplet }]);
       setFournisseur(nomNet);
       setSelecteurFournisseurOuvert(false);
@@ -129,8 +125,7 @@ export default function NouvelAchat() {
       showToast(t("achats_erreur_montant", langue), "error");
       return;
     }
-    // Un achat à crédit sans fournisseur nommé serait introuvable dans les
-    // créances : on exige le nom du fournisseur dans ce cas.
+
     if (aCredit && !fournisseur.trim()) {
       showToast(t("achats_credit_fournisseur_requis", langue), "error");
       return;
@@ -139,11 +134,8 @@ export default function NouvelAchat() {
     const userId = await obtenirUserId();
     if (!userId) return;
 
-    // Le fournisseur choisi dans la liste fournit son téléphone pour la dette.
     const fournisseurChoisi = fournisseurs.find((f) => f.nom === fournisseur.trim()) ?? null;
 
-    // Toute la logique de création (achat + dette + stock + audit) est dans
-    // le service partagé — aussi utilisé par le scanner de factures.
     await creerAchat({
       userId,
       fournisseurNom: fournisseur,
@@ -163,12 +155,10 @@ export default function NouvelAchat() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <EnteteEcran titre={t("achats_titre", langue)} onRetour={() => router.back()} />
 
-      {/* Fournisseur : sélection dans la liste existante via un sélecteur,
-          plutôt qu'une saisie libre (les achats restent rattachés au même nom). */}
       <Text style={styles.label}>{t("achats_fournisseur", langue)}</Text>
       <Pressable onPress={ouvrirSelecteurFournisseur} style={[styles.selecteur, { borderColor: colors.border }]}>
         <Text style={{ color: fournisseur ? colors.textPrimary : colors.textMuted, fontSize: 14 }}>
@@ -180,7 +170,6 @@ export default function NouvelAchat() {
       <Champ label={t("achats_description", langue)} valeur={description} onChange={setDescription} colors={colors} />
       <Champ label={t("achats_montant", langue)} valeur={montant} onChange={setMontant} numerique colors={colors} />
 
-      {/* Achat à crédit : la dette est enregistrée dans Créances & dettes. */}
       <Pressable onPress={() => setACredit((v) => !v)} style={styles.ligneCredit}>
         <Feather name={aCredit ? "check-square" : "square"} size={18} color={aCredit ? colors.accent : colors.textMuted} />
         <Text style={{ color: colors.textPrimary, fontSize: 13, flex: 1 }}>{t("achats_a_credit", langue)}</Text>
@@ -221,8 +210,7 @@ export default function NouvelAchat() {
       <Modal visible={selecteurOuvert} transparent animationType="slide">
         <Pressable style={styles.fondModal} onPress={() => setSelecteurOuvert(false)}>
           <Pressable style={[styles.feuille, { backgroundColor: colors.surface }]} onPress={() => {}}>
-            {/* État vide : pas de produit en stock → message + raccourci vers
-                la page d'ajout, au lieu d'une liste vide muette. */}
+
             {produits.length === 0 ? (
               <View style={{ alignItems: "center", paddingVertical: 20 }}>
                 <Feather name="package" size={28} color={colors.textMuted} />
@@ -250,8 +238,6 @@ export default function NouvelAchat() {
         </Pressable>
       </Modal>
 
-      {/* Sélecteur de fournisseur : liste existante + saisie libre d'un
-          nouveau nom (les deux sont possibles). */}
       <Modal visible={selecteurFournisseurOuvert} transparent animationType="slide">
         <Pressable style={styles.fondModal} onPress={() => setSelecteurFournisseurOuvert(false)}>
           <Pressable style={[styles.feuille, { backgroundColor: colors.surface }]} onPress={() => {}}>
@@ -272,8 +258,7 @@ export default function NouvelAchat() {
                 </Pressable>
               ))}
             </ScrollView>
-            {/* Nouveau fournisseur : nom + téléphone, créé pour de bon (il
-                apparaîtra dans la page Fournisseurs). */}
+
             <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 12, marginBottom: 6 }}>
               {t("achats_nouveau_fournisseur", langue)}
             </Text>

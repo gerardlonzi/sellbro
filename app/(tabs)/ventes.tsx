@@ -2,7 +2,6 @@ import { useState, useCallback, useRef } from "react";
 import { View, ScrollView, Pressable, StyleSheet, ActivityIndicator } from "react-native";
 import { EtatVide, ListeSkeleton } from "@/components/EtatVide";
 import { Apparition, PressableAnime } from "@/components/anim";
-import { ombre } from "@/components/UI";
 import { LinearGradient } from "expo-linear-gradient";
 import { Text, TextInput } from "@/components/Texte";
 import { router, useFocusEffect } from "expo-router";
@@ -24,7 +23,7 @@ import { useAccesIA } from "@/lib/ia/useAccesIA";
 import { versionDonnees } from "@/lib/dataVersion";
 
 type Vente = { id: string; quantite: number; prixUnitaire: number; produitNom: string | null; clientNom: string | null; source: string; creeLe: Date; imageUri: string | null };
-const ICONES_SOURCE: Record<string, any> = { vocal: "mic", scan: "camera", manuel: "edit-3" };
+const ICONES_SOURCE: Record<string, any> = { vocal: "mic", scan: "camera", scan_facture: "camera", manuel: "edit-3" };
 
 export default function Ventes() {
   const { colors } = useTheme();
@@ -40,9 +39,6 @@ export default function Ventes() {
   const [selectionnees, setSelectionnees] = useState<Set<string>>(new Set());
   const [creationEnCours, setCreationEnCours] = useState(false);
 
-  // Ne recharge la liste que si les données ont changé depuis la dernière
-  // visite : ouvrir la page affichait un chargement à chaque fois, même sans
-  // aucune modification. Même principe que Stock et Clients.
   const derniereVersion = useRef<number | null>(null);
 
   useFocusEffect(
@@ -51,8 +47,7 @@ export default function Ventes() {
         derniereVersion.current = versionDonnees();
         charger();
       }
-      // En quittant la page, on réinitialise le mode sélection (icône carrée)
-      // pour ne pas rester « coincé » sur la sélection précédente au retour.
+
       return () => {
         setModeSelection(false);
         setSelectionnees(new Set());
@@ -67,8 +62,6 @@ export default function Ventes() {
 
     const resultats = await database.get("ventes").query(Q.where("user_id", userId), Q.sortBy("cree_le", Q.desc)).fetch();
 
-    // Image du produit vendu : jointure avec le catalogue (la vente ne stocke
-    // que le nom). On reconstruit la même URI que la page Stock.
     const tousLesProduits = await database.get("produits").query(Q.where("user_id", userId)).fetch();
     const imageParId = new Map(
       (tousLesProduits as any[]).map((p) => {
@@ -124,7 +117,6 @@ export default function Ventes() {
   );
   const total = filtrees.reduce((s, v) => s + v.quantite * v.prixUnitaire, 0);
 
-  // Regroupement par jour : « Aujourd'hui », « Hier », puis la date.
   const groupes: { cle: string; libelle: string; total: number; items: Vente[] }[] = [];
   {
     const auj = new Date(); auj.setHours(0, 0, 0, 0);
@@ -153,7 +145,6 @@ export default function Ventes() {
             <Feather name="menu" size={22} color={colors.textPrimary} />
           </Pressable>
           <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary }}>{t("tab_ventes", langue)}</Text>
-
 
         </View>
         <View style={{flexDirection:"row", gap:3, alignItems:'center'}}>
@@ -206,7 +197,6 @@ export default function Ventes() {
             ]}
           />
 
-          {/* Bouton fermer */}
           <Pressable
             onPress={() => {
               setRecherche("");
@@ -222,8 +212,6 @@ export default function Ventes() {
           </Pressable>
         </View>
       )}
-
-
 
       {!chargement && filtrees.length > 0 && !modeSelection && (
         <Apparition>
@@ -266,7 +254,7 @@ export default function Ventes() {
                     <PressableAnime
                       onPress={() => (modeSelection ? basculerSelection(v.id) : router.push(`/transaction/${v.id}`))}
                       echelle={0.98}
-                      style={[styles.carteVente, { backgroundColor: colors.surface, borderColor: selectionnee ? colors.accent : colors.border }, ombre(colors, 1)]}
+                      style={[styles.carteVente, { backgroundColor: selectionnee ? colors.accentBg : "transparent", borderBottomColor: colors.border }]}
                     >
                       {modeSelection && (
                         <View style={[styles.checkbox, { borderColor: selectionnee ? colors.accent : colors.border, backgroundColor: selectionnee ? colors.accent : "transparent" }]}>
@@ -343,7 +331,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 
-
   recherche: {
     borderWidth: 1,
     borderRadius: 14,
@@ -371,7 +358,7 @@ const styles = StyleSheet.create({
   resume: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 20, marginBottom: 6 },
   resumeNb: { alignItems: "center", backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14 },
   enteteGroupe: { flexDirection: "row", alignItems: "center", marginTop: 16, marginBottom: 8, marginLeft: 2 },
-  carteVente: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 18, borderWidth: 1, marginBottom: 8 },
+  carteVente: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
   pastilleSource: { width: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   bandeauTotal: { padding: 10, borderRadius: 10, marginBottom: 12 },
   etatVide: { alignItems: "center", paddingTop: 40 },
@@ -386,6 +373,5 @@ const styles = StyleSheet.create({
   },
   contenu: {  paddingBottom: 70 },
   enteteGauche: { flexDirection: "row", alignItems: "center", gap: 10 },
-
 
 });

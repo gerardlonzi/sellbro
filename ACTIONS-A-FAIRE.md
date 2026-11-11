@@ -56,3 +56,18 @@ polices Android, caméra (scan facture + code-barres plein écran), micro, lampe
 - Fiche client (historique, solde, relance WhatsApp automatique).
 - Rôles employés avec permissions par page ; journal d'activité exportable.
 - Sauvegarde/restauration visible ; mode « caisse » rapide ; imprimante Bluetooth.
+
+## Mise à jour 29/10 — à faire
+1. SQL Editor : exécuter `migration_suppression_utilisateur_garder_essai.sql` (suppression d'un utilisateur possible depuis Authentication → Users, son essai gratuit est conservé et retrouvé par email s'il recrée un compte).
+2. Redéployer : `npx supabase functions deploy create-checkout maj-taux transcrire-vocal analyser-document verify-payment`.
+3. Optionnel : `update ia_providers set delai_ms = 25000 where id = 'gemini';` et vérifier `modele_vision` / `modele_audio` (nom exact du modèle Gemini utilisé).
+
+## Mise à jour v4 (hors ligne, Cloudinary, quotas)
+
+1. Exécuter `supabase/migrations/20261106_quota_ia.sql` dans l'éditeur SQL Supabase (fonction `mon_usage_ia`, affichage des quotas restants).
+2. Redéployer les fonctions `analyser-document` et `transcrire-vocal` (le quota vocal est maintenant compté dans `ia_appels_log`).
+3. Cloudinary : créer un « upload preset » en mode **Unsigned** (Settings → Upload), puis ajouter dans `.env` :
+   - `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME=votre_cloud_name`
+   - `EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET=votre_preset`
+   Les images sont compressées à 500 Ko maximum avant l'envoi ; l'URL Cloudinary est enregistrée dans Supabase. Les anciennes images Supabase continuent de s'afficher.
+4. Les quotas (570 scans / 300 vocaux) se règlent dans la table `plans` (`quota_scan`, `quota_vocal`) ; ils sont vérifiés côté serveur.

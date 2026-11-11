@@ -1,7 +1,5 @@
 export type Pays = { code: string; indicatif: string; drapeau: string; nom: string; longueurs?: number[] };
 
-// Uniquement les pays supportés par SasPay (Mobile Money) — chaque pays a ses
-// opérateurs dans lib/paiement/reseaux.ts.
 export const PAYS: Pays[] = [
     { code: "DZ", indicatif: "+213", drapeau: "🇩🇿", nom: "Algérie" },
     { code: "AO", indicatif: "+244", drapeau: "🇦🇴", nom: "Angola" },
@@ -55,8 +53,7 @@ export const PAYS: Pays[] = [
     { code: "TN", indicatif: "+216", drapeau: "🇹🇳", nom: "Tunisie" },
     { code: "ZM", indicatif: "+260", drapeau: "🇿🇲", nom: "Zambie" },
     { code: "ZW", indicatif: "+263", drapeau: "🇿🇼", nom: "Zimbabwe" },
-  
-    // --- Amériques & Caraïbes ---
+
     { code: "AG", indicatif: "+1268", drapeau: "🇦🇬", nom: "Antigua-et-Barbuda" },
     { code: "AR", indicatif: "+54", drapeau: "🇦🇷", nom: "Argentine" },
     { code: "BS", indicatif: "+1242", drapeau: "🇧🇸", nom: "Bahamas" },
@@ -92,8 +89,7 @@ export const PAYS: Pays[] = [
     { code: "TT", indicatif: "+1868", drapeau: "🇹🇹", nom: "Trinité-et-Tobago" },
     { code: "UY", indicatif: "+598", drapeau: "🇺🇾", nom: "Uruguay" },
     { code: "VE", indicatif: "+58", drapeau: "🇻🇪", nom: "Venezuela" },
-  
-    // --- Europe ---
+
     { code: "AL", indicatif: "+355", drapeau: "🇦🇱", nom: "Albanie" },
     { code: "DE", indicatif: "+49", drapeau: "🇩🇪", nom: "Allemagne" },
     { code: "AD", indicatif: "+376", drapeau: "🇦🇩", nom: "Andorre" },
@@ -119,8 +115,7 @@ export const PAYS: Pays[] = [
     { code: "CH", indicatif: "+41", drapeau: "🇨🇭", nom: "Suisse" },
     { code: "UA", indicatif: "+380", drapeau: "🇺🇦", nom: "Ukraine" },
     { code: "VA", indicatif: "+39", drapeau: "🇻🇦", nom: "Vatican" },
-  
-    // --- Asie & Moyen-Orient ---
+
     { code: "AF", indicatif: "+93", drapeau: "🇦🇫", nom: "Afghanistan" },
     { code: "SA", indicatif: "+966", drapeau: "🇸🇦", nom: "Arabie Saoudite" },
     { code: "AM", indicatif: "+374", drapeau: "🇦🇲", nom: "Arménie" },
@@ -171,8 +166,7 @@ export const PAYS: Pays[] = [
     { code: "TR", indicatif: "+90", drapeau: "🇹🇷", nom: "Turquie" },
     { code: "VN", indicatif: "+84", drapeau: "🇻🇳", nom: "Vietnam" },
     { code: "YE", indicatif: "+967", drapeau: "🇾🇪", nom: "Yémen" },
-  
-    // --- Océanie ---
+
     { code: "AU", indicatif: "+61", drapeau: "🇦🇺", nom: "Australie" },
     { code: "FJ", indicatif: "+679", drapeau: "🇫🇯", nom: "Fidji" },
     { code: "MH", indicatif: "+692", drapeau: "🇲🇭", nom: "Îles Marshall" },
@@ -187,9 +181,8 @@ export const PAYS: Pays[] = [
     { code: "TO", indicatif: "+676", drapeau: "🇹🇴", nom: "Tonga" },
     { code: "TV", indicatif: "+688", drapeau: "🇹🇻", nom: "Tuvalu" },
     { code: "VU", indicatif: "+678", drapeau: "🇻🇺", nom: "Vanuatu" },
-  
-    // --- Crypto / Global ---
+
     { code: "XY", indicatif: "+0", drapeau: "🌐", nom: "Crypto (USD)" }
 
 ];
-export const PAYS_PAR_DEFAUT = PAYS[0]; // Cameroun
+export const PAYS_PAR_DEFAUT = PAYS[0];

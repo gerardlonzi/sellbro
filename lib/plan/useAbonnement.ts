@@ -6,8 +6,6 @@ import { obtenirUserId } from "@/lib/auth/userCache";
 
 const CLE_ABONNEMENT = "abonnement_cache";
 
-// Jours restants avant expiration, calculés depuis la date d'expiration
-// (l'abonnement est mensuel : date_expiration = date de paiement + 1 mois).
 function joursRestantsDepuis(dateExpiration: string | null): number {
   if (!dateExpiration) return 0;
   return Math.max(0, Math.ceil((new Date(dateExpiration).getTime() - Date.now()) / 86400000));
@@ -22,7 +20,7 @@ export function useAbonnement() {
   }, []);
 
   async function charger() {
-    // 1) Cache local d'abord : l'affichage fonctionne hors ligne.
+
     try {
       const brut = await AsyncStorage.getItem(CLE_ABONNEMENT);
       if (brut) {
@@ -34,9 +32,8 @@ export function useAbonnement() {
       }
     } catch {}
 
-    // 2) Rafraîchissement serveur en arrière-plan (ignoré hors ligne).
     try {
-      // Id lu localement : pas d'appel réseau bloquant.
+
       const userId = await obtenirUserId();
       if (!userId) return;
       const { data } = await avecTimeout(supabase
@@ -56,7 +53,6 @@ export function useAbonnement() {
         );
       }
     } catch {
-      // Hors ligne : on garde le cache.
     }
   }
 

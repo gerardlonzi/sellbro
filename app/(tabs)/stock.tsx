@@ -2,7 +2,7 @@
 import { sauverPreference } from "@/lib/preferences/prefs";
 import { useState, useCallback, useEffect, useRef } from "react";
 
-import { View, ScrollView, Pressable, StyleSheet, ActivityIndicator } from "react-native";
+import { View, ScrollView, Pressable, StyleSheet, ActivityIndicator, Alert } from "react-native";
 import { EtatVide, ListeSkeleton } from "@/components/EtatVide";
 import { Text, TextInput } from "@/components/Texte";
 
@@ -12,14 +12,13 @@ import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-
 import { useLangue, t } from "@/lib/i18n";
 import { peutEcrire } from "@/lib/trial/gate";
 import { afficherPaywall } from "@/lib/trial/paywall";
 
 import { useCategories, CATEGORIES_PAR_DEFAUT } from "@/lib/categories/CategoriesProvider";
 
-import { Badge, ombre } from "@/components/UI";
+import { Badge } from "@/components/UI";
 import { Apparition, PressableAnime } from "@/components/anim";
 import { AvatarNom } from "@/components/AvatarNom";
 import { ImageCachee } from "@/components/ImageCachee";
@@ -60,13 +59,9 @@ type Produit = {
   image_uri: string | null;
 };
 
-// Trois façons de voir le stock : « liste » (complète, une ligne par produit,
-// le rendu historique), « grille » (grandes images, 2 colonnes, pour un
-// catalogue visuel) et « minimal » (compact, le maximum de produits à l'écran).
-// Le choix est mémorisé dans AsyncStorage : il survit à la fermeture de l'app.
 type ModeAffichage = "liste" | "grille" | "minimal";
 const CLE_MODE_AFFICHAGE = "stock_mode_affichage";
-// Ordre de bascule à chaque appui sur le bouton de l'en-tête.
+
 const ORDRE_MODES: ModeAffichage[] = ["liste", "grille", "minimal"];
 const ICONES_MODES: Record<ModeAffichage, keyof typeof Feather.glyphMap> = {
   liste: "list",
@@ -98,6 +93,50 @@ export default function Stock() {
   const [chargement, setChargement] = useState(true);
   const [enregistrement, setEnregistrement] = useState(false);
 
+  const [selection, setSelection] = useState<string[]>([]);
+  const modeSelection = selection.length > 0;
+  function basculerSelection(id: string) {
+    setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  }
+  function ouvrirOuSelectionner(p: Produit) {
+    if (modeSelection) basculerSelection(p.id);
+    else router.push(`/produit/${p.id}`);
+  }
+  async function supprimerSelection() {
+    if (enregistrement || selection.length === 0) return;
+    if (!(await peutEcrire())) { afficherPaywall(langue, () => router.push("/premium")); return; }
+    Alert.alert(
+      `${t("x_supprimer_selection", langue)} (${selection.length})`,
+      t("x_supprimer_selection_confirm", langue),
+      [
+        { text: t("x_annuler_selection", langue), style: "cancel" },
+        {
+          text: t("categories_supprimer_confirmer", langue),
+          style: "destructive",
+          onPress: async () => {
+            setEnregistrement(true);
+            try {
+              const ids = [...selection];
+              await database.write(async () => {
+                for (const id of ids) {
+                  try {
+                    const enreg = await database.get("produits").find(id);
+                    await supprimerEnregistrement("produits", enreg as any);
+                  } catch {}
+                }
+              });
+              await enregistrerActivite("produit", "suppression", `${ids.length} produits supprimés`);
+              setSelection([]);
+              chargerProduits();
+            } finally {
+              setEnregistrement(false);
+            }
+          },
+        },
+      ]
+    );
+  }
+
   const [filtres, setFiltres] = useState<ValeursFiltre>(
     VALEURS_FILTRE_VIDES
   );
@@ -106,7 +145,6 @@ export default function Stock() {
 
   const [modeAffichage, setModeAffichage] = useState<ModeAffichage>("liste");
 
-  // Restaure le mode choisi au démarrage, comme le fait le thème.
   useEffect(() => {
     AsyncStorage.getItem(CLE_MODE_AFFICHAGE).then((sauvegarde) => {
       if (sauvegarde === "liste" || sauvegarde === "grille" || sauvegarde === "minimal") {
@@ -115,7 +153,6 @@ export default function Stock() {
     });
   }, []);
 
-  // Un appui sur l'en-tête fait tourner les trois modes dans l'ordre fixe.
   function basculerModeAffichage() {
     setModeAffichage((actuel) => {
       const prochain = ORDRE_MODES[(ORDRE_MODES.indexOf(actuel) + 1) % ORDRE_MODES.length];
@@ -132,16 +169,13 @@ export default function Stock() {
         derniereVersion.current = versionDonnees();
         chargerProduits();
       }
-      // En quittant la page, on réinitialise le filtre (ex: arrivée depuis
-      // l'alerte « stock faible / rupture » du dashboard).
+
       return () => {
         setFiltres(VALEURS_FILTRE_VIDES);
       };
     }, [])
   );
 
-  // Arrivée depuis une alerte du dashboard : on applique directement le filtre
-  // pour n'afficher que les produits concernés (« rupture » ou « faible »).
   useEffect(() => {
     if (statut === "rupture" || statut === "faible") {
       setFiltres((f) => ({ ...f, statut }));
@@ -163,7 +197,6 @@ export default function Stock() {
       .query(Q.where("user_id", userId))
       .fetch();
 
-    // Nombre d'unités vendues par produit (colonne « vendue » de la liste).
     const ventes = await database
       .get("ventes")
       .query(Q.where("user_id", userId))
@@ -247,8 +280,6 @@ export default function Stock() {
   const filtreActif =
     filtres.tri !== "" || filtres.statut !== "tous";
 
-  // Actions du menu contextuel d'un produit — identiques dans les trois modes
-  // d'affichage, d'où la factorisation.
   async function supprimerProduit(p: Produit) {
     if (enregistrement) return;
     if (!(await peutEcrire())) { afficherPaywall(langue, () => router.push("/premium")); return; }
@@ -281,8 +312,6 @@ export default function Stock() {
     ];
   }
 
-  // Indicateur de stock partagé par les modes liste et grille : pastille
-  // colorée (rouge = rupture, orange = stock faible, vert = ok).
   function badgeStock(p: Produit) {
     const rupture = p.quantite_stock === 0;
     const faible = !rupture && p.quantite_stock <= p.seuil_alerte;
@@ -297,8 +326,6 @@ export default function Stock() {
     );
   }
 
-  // Mode « liste » — carte par produit : image, nom + catégorie, prix, puis deux
-  // colonnes ALIGNÉES côte à côte (stock | vendus), même hauteur, libellés discrets.
   function rendreLigneListe(p: Produit, i: number) {
     const rupture = p.quantite_stock === 0;
     const faible = !rupture && p.quantite_stock <= p.seuil_alerte;
@@ -307,10 +334,15 @@ export default function Stock() {
     return (
       <Apparition key={p.id} delai={Math.min(i, 8) * 35} depuis={10}>
         <PressableAnime
-          onPress={() => router.push(`/produit/${p.id}`)}
+          onPress={() => ouvrirOuSelectionner(p)}
+          onLongPress={() => basculerSelection(p.id)}
+          delayLongPress={350}
           echelle={0.98}
-          style={[styles.carteProduit, { backgroundColor: colors.surface, borderColor: colors.border }, ombre(colors, 1)]}
+          style={[styles.carteProduit, { backgroundColor: selection.includes(p.id) ? colors.accentBg : "transparent", borderBottomColor: colors.border }]}
         >
+          {modeSelection && (
+            <Feather name={selection.includes(p.id) ? "check-circle" : "circle"} size={20} color={selection.includes(p.id) ? colors.accent : colors.textMuted} />
+          )}
           <AvatarNom nom={p.nom} imageUri={p.image_uri} taille={46} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 14, fontWeight: "700" }}>{p.nom}</Text>
@@ -329,17 +361,21 @@ export default function Stock() {
               <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 10, fontWeight: "600", marginTop: 1 }}>{t("stock_vendus", langue)}</Text>
             </View>
           </View>
-          <MenuContextuel actions={actionsProduit(p)} />
+          {!modeSelection && <MenuContextuel actions={actionsProduit(p)} />}
         </PressableAnime>
       </Apparition>
     );
   }
 
-  // Mode « grille » — grandes images, 2 colonnes, catalogue visuel.
   function rendreCarteGrille(p: Produit) {
     return (
-      <View key={p.id} style={[styles.carteGrille, { backgroundColor: colors.surface, borderColor: colors.border }, ombre(colors, 1)]}>
-        <Pressable onPress={() => router.push(`/produit/${p.id}`)}>
+      <View key={p.id} style={[styles.carteGrille, { backgroundColor: colors.surface, borderColor: selection.includes(p.id) ? colors.accent : colors.border, borderWidth: selection.includes(p.id) ? 2 : 1 }]}>
+        <Pressable onPress={() => ouvrirOuSelectionner(p)} onLongPress={() => basculerSelection(p.id)} delayLongPress={350}>
+          {modeSelection && (
+            <View style={{ position: "absolute", top: 6, right: 6, zIndex: 2 }}>
+              <Feather name={selection.includes(p.id) ? "check-circle" : "circle"} size={22} color={selection.includes(p.id) ? colors.accent : "#fff"} />
+            </View>
+          )}
           {p.image_uri ? (
             <ImageCachee uri={p.image_uri} style={styles.imageGrille} />
           ) : (
@@ -352,7 +388,7 @@ export default function Stock() {
           <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 13.5, fontWeight: "700" }}>{p.nom}</Text>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 }}>
             <Text style={{ color: colors.accent, fontSize: 12.5, fontWeight: "800" }}>{formaterCompact(p.prix_vente)}</Text>
-            <MenuContextuel actions={actionsProduit(p)} />
+            {!modeSelection && <MenuContextuel actions={actionsProduit(p)} />}
           </View>
           <View style={{ marginTop: 6, alignSelf: "flex-start" }}>{badgeStock(p)}</View>
         </View>
@@ -360,11 +396,13 @@ export default function Stock() {
     );
   }
 
-  // Mode « minimal » — compact : nom + prix + stock, le maximum de lignes.
   function rendreLigneMinimal(p: Produit) {
     return (
       <View key={p.id} style={[styles.ligneMinimal, { borderBottomColor: colors.border }]}>
-        <Pressable onPress={() => router.push(`/produit/${p.id}`)} style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+        <Pressable onPress={() => ouvrirOuSelectionner(p)} onLongPress={() => basculerSelection(p.id)} delayLongPress={350} style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+          {modeSelection && (
+            <Feather name={selection.includes(p.id) ? "check-circle" : "circle"} size={18} color={selection.includes(p.id) ? colors.accent : colors.textMuted} />
+          )}
           <AvatarNom nom={p.nom} imageUri={p.image_uri} taille={26} />
           <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 13, flexShrink: 1 }}>{p.nom}</Text>
         </Pressable>
@@ -378,22 +416,16 @@ export default function Stock() {
         >
           {p.quantite_stock}
         </Text>
-        <MenuContextuel actions={actionsProduit(p)} />
+        {!modeSelection && <MenuContextuel actions={actionsProduit(p)} />}
       </View>
     );
   }
 
-  // Grille en lignes de 2 explicites : flexWrap dans le contentContainer d'un
-  // ScrollView n'affichait rien sur l'architecture legacy — avec des lignes
-  // simples (flexDirection: "row"), le rendu est garanti.
-  // Puces de catégories : celles ENREGISTRÉES par l'utilisateur (Réglages →
-  // Catégories) + toute catégorie réellement portée par un de ses produits.
   const comptesCategories = new Map<string, number>();
   for (const p of produits) {
     if (p.categorie_nom) comptesCategories.set(p.categorie_nom, (comptesCategories.get(p.categorie_nom) ?? 0) + 1);
   }
-  // Barre de filtre : uniquement les catégories de l'UTILISATEUR (celles qu'il a
-  // créées + celles réellement utilisées par ses produits) — pas la liste par défaut.
+
   const categoriesUtilisateur = Array.from(new Set([
     ...categories.filter((c) => !CATEGORIES_PAR_DEFAUT.includes(c)),
     ...comptesCategories.keys(),
@@ -413,9 +445,6 @@ export default function Stock() {
         paddingTop: 50,
       }}
     >
-      {/* =========================
-          ENTÊTE
-      ========================== */}
 
       <View style={styles.entete}>
         <View style={styles.enteteGauche}>
@@ -424,7 +453,7 @@ export default function Stock() {
           </Pressable>
           <Text
             style={{
-              fontSize: 16, 
+              fontSize: 16,
               fontWeight: "700",
               color: colors.textPrimary,
             }}
@@ -435,7 +464,7 @@ export default function Stock() {
         </View>
 
         <View style={styles.actionsEntete}>
-          {/* Bouton scan code-barres */}
+
           <Pressable
             onPress={() => router.push("/produit/scan")}
             style={[styles.boutonEntete, { borderColor: colors.border }]}
@@ -443,7 +472,6 @@ export default function Stock() {
             <MaterialCommunityIcons name="barcode-scan" size={17} color={colors.textSecondary} />
           </Pressable>
 
-          {/* Bouton recherche */}
           <Pressable
             onPress={() => setRechercheOuverte(true)}
             style={[
@@ -458,8 +486,6 @@ export default function Stock() {
             />
           </Pressable>
 
-          {/* Bascule entre les modes d'affichage. L'icône montre le mode
-              courant ; le libellé du mode est exposé pour l'accessibilité. */}
           <Pressable
             onPress={basculerModeAffichage}
             accessibilityLabel={t(CLES_MODES[modeAffichage] as any, langue) as string}
@@ -468,7 +494,6 @@ export default function Stock() {
             <Feather name={ICONES_MODES[modeAffichage]} size={16} color={colors.textSecondary} />
           </Pressable>
 
-          {/* Bouton filtre */}
           <Pressable
             onPress={() => setPanneauOuvert(true)}
             style={styles.boutonFiltreIcone}
@@ -484,9 +509,6 @@ export default function Stock() {
             />
           </Pressable>
 
-          {/* La liste de réapprovisionnement se partage depuis la page Dépenses. */}
-
-          {/* Bouton export */}
           {plan?.exportComptable && (
             <Pressable
               onPress={() => router.push("/export")}
@@ -504,10 +526,6 @@ export default function Stock() {
           )}
         </View>
       </View>
-
-      {/* =========================
-          BARRE DE RECHERCHE
-      ========================== */}
 
       {rechercheOuverte && (
         <View style={styles.conteneurRecherche}>
@@ -530,7 +548,6 @@ export default function Stock() {
             ]}
           />
 
-          {/* Bouton fermer */}
           <Pressable
             onPress={() => {
               setRecherche("");
@@ -546,12 +563,6 @@ export default function Stock() {
           </Pressable>
         </View>
       )}
-
-     
-
-      {/* =========================
-          FILTRE PAR CATÉGORIE
-      ========================== */}
 
       {categoriesUtilisateur.length > 0 && (
         <View style={{ marginBottom: 12, height: 40 }}>
@@ -591,10 +602,6 @@ export default function Stock() {
         </View>
       )}
 
-      {/* =========================
-          CONTENU
-      ========================== */}
-
       {chargement ? (
         <ListeSkeleton />
       ) : produitsFiltres.length === 0 ? (
@@ -611,7 +618,7 @@ export default function Stock() {
             ? pairesGrille.map((paire, i) => (
                 <View key={i} style={styles.rangGrille}>
                   {paire.map(rendreCarteGrille)}
-                  {/* Cellule vide pour garder la colonne de droite alignée. */}
+
                   {paire.length === 1 && <View style={{ flex: 1 }} />}
                 </View>
               ))
@@ -620,10 +627,6 @@ export default function Stock() {
               : produitsFiltres.map((p, i) => rendreLigneListe(p, i))}
         </ScrollView>
       )}
-
-      {/* =========================
-          PANNEAU FILTRE
-      ========================== */}
 
       <PanneauFiltre
         visible={panneauOuvert}
@@ -675,13 +678,22 @@ export default function Stock() {
         }}
       />
 
-      {/* =========================
-          BOUTON FLOTTANT
-      ========================== */}
-
-      <BoutonFlottant
-        onPress={() => router.push("/produit/nouveau")}
-      />
+      {modeSelection ? (
+        <View style={{ position: "absolute", left: 14, right: 14, bottom: 20, flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, elevation: 8 }}>
+          <Pressable onPress={() => setSelection([])} style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
+            <Text style={{ color: colors.textSecondary, fontWeight: "600", fontSize: 13 }}>{t("x_annuler_selection", langue)}</Text>
+          </Pressable>
+          <Text style={{ flex: 1, textAlign: "center", color: colors.textPrimary, fontWeight: "700", fontSize: 13 }}>{selection.length}</Text>
+          <Pressable onPress={supprimerSelection} disabled={enregistrement} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, backgroundColor: colors.danger, opacity: enregistrement ? 0.6 : 1 }}>
+            <Feather name="trash-2" size={15} color="#fff" />
+            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>{t("x_supprimer_selection", langue)}</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <BoutonFlottant
+          onPress={() => router.push("/produit/nouveau")}
+        />
+      )}
     </View>
   );
 }
@@ -707,7 +719,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   contenu: {  paddingBottom: 70 },
-
 
   boutonAjoutPetit: {
     flexDirection: "row",
@@ -776,8 +787,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
 
-  // Mode « grille » : lignes de 2 cartes (pas de flexWrap — voir le commentaire
-  // au-dessus de pairesGrille).
   rangGrille: { flexDirection: "row", gap: 10, marginBottom: 10 },
   carteGrille: {
     flex: 1,
@@ -788,7 +797,6 @@ const styles = StyleSheet.create({
   imageGrille: { width: "100%", aspectRatio: 1, resizeMode: "cover" },
   corpsGrille: { padding: 10 },
 
-  // Mode « minimal » : lignes serrées, sans image de colonne dédiée au stock.
   ligneMinimal: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -812,7 +820,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   enteteGauche: { flexDirection: "row", alignItems: "center", gap: 10 },
-  carteProduit: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 18, borderWidth: 1, marginBottom: 8 },
+  carteProduit: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
   colonneStats: { flexDirection: "row", alignItems: "stretch", gap: 6, flexShrink: 0 },
   celluleStat: { minWidth: 50, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12 },
   pastilleStock: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 },

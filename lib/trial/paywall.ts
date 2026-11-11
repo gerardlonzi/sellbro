@@ -1,11 +1,7 @@
 import { Langue } from "@/lib/i18n";
 
-// État partagé du paywall : `afficherPaywall()` déclenche l'affichage de la
-// modale personnalisée (components/PaywallPopup.tsx), au lieu d'un Alert natif.
-
 export type OptionsPaywall = {
-  // "ia" : fonction réservée à Premium (scan / vocal) — s'affiche AUSSI aux
-  // abonnés Starter, avec un message dédié. Sans option : essai/abonnement fini.
+
   raison?: "ia";
 };
 

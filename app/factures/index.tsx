@@ -3,6 +3,7 @@ import { View, ScrollView, StyleSheet, ActivityIndicator } from "react-native";
 import { EtatVide, ListeSkeleton } from "@/components/EtatVide";
 import { Text } from "@/components/Texte";
 import { router, useFocusEffect } from "expo-router";
+import { useRechargerSiModifie } from "@/lib/useRechargerSiModifie";
 import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { useLangue, t } from "@/lib/i18n";
@@ -25,11 +26,7 @@ export default function Factures() {
   const [factures, setFactures] = useState<Facture[]>([]);
   const [chargement, setChargement] = useState(true);
 
-  useFocusEffect(
-    useCallback(() => {
-      charger();
-    }, [])
-  );
+  useRechargerSiModifie(charger, []);
 
   async function charger() {
     setChargement(true);

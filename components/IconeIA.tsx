@@ -2,8 +2,6 @@ import { StyleSheet, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { Text } from "@/components/Texte";
 
-// Icône d'outil IA : le pictogramme (caméra / micro) + une pastille « IA »
-// à étincelle, pour qu'on voie tout de suite que c'est une fonction intelligente.
 export function IconeIA({ type, taille = 22, couleur = "#fff" }: { type: "scan" | "vocal"; taille?: number; couleur?: string }) {
   const badge = Math.max(13, Math.round(taille * 0.62));
   return (

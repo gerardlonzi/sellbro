@@ -1,6 +1,4 @@
-// État global de synchronisation, pour afficher un indicateur
-// « Synchronisation… » / « Synchronisation terminée » (notamment au login
-// sur un nouvel appareil).
+
 
 export type EtatSync = "idle" | "syncing" | "complete" | "error";
 

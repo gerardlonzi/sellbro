@@ -3,9 +3,6 @@ import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { useLangue, t } from "@/lib/i18n";
 
-// Bouton d'en-tête « Télécharger le rapport », réutilisable sur toutes les
-// pages qui en exposent un. `enCours` remplace l'icône par un spinner pendant
-// la génération du PDF.
 export function BoutonRapport({ onPress, enCours }: { onPress: () => void; enCours?: boolean }) {
   const { colors } = useTheme();
   const { langue } = useLangue();

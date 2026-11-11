@@ -45,8 +45,6 @@ export default function NouvelleDepense() {
   const [reference, setReference] = useState("");
   const [recurrence, setRecurrence] = useState<"aucune" | "hebdo" | "mensuelle">("aucune");
 
-  // Charge les catégories déjà utilisées (personnalisées), les fournisseurs et
-  // les produits pour les sélecteurs — tout en local, fonctionne hors ligne.
   useEffect(() => {
     (async () => {
       const userId = await obtenirUserId();
@@ -97,7 +95,7 @@ export default function NouvelleDepense() {
     const fournisseur = fournisseurs.find((f) => f.id === fournisseurId) ?? null;
     const produit = produits.find((p) => p.id === produitId) ?? null;
     const produitManuelTrim = produitManuel.trim();
-    // Champs personnalisés : uniquement ceux avec un nom ET une valeur.
+
     const champsValides = champs.filter((c) => c.nom.trim() && c.valeur.trim());
     const donnees: Record<string, unknown> = {};
     if (fournisseur) { donnees.fournisseur_id = fournisseur.id; donnees.fournisseur_nom = fournisseur.nom; }
@@ -110,7 +108,6 @@ export default function NouvelleDepense() {
       donnees.champs = Object.fromEntries(champsValides.map((c) => [c.nom.trim(), c.valeur.trim()]));
     }
 
-    // Logique de création partagée (aussi utilisée par le scanner de factures).
     await creerDepense({ userId, categorie, description, montant: valeurMontant, donnees, date: dateDepense });
     setChargement(false);
     showToast(t("toast_enregistre", langue), "success");
@@ -118,13 +115,10 @@ export default function NouvelleDepense() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <EnteteEcran titre={t("depenses_ajouter", langue)} onRetour={() => router.back()} />
 
-      {/* Catégorie : une seule ligne scrollable horizontalement, avec
-          « Nouvelle catégorie » en premier (l'action de création est ainsi
-          toujours visible, sans scroller). */}
       <Text style={styles.label}>{t("depenses_categorie", langue)}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.ligneCategories} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
         <Pressable
@@ -158,7 +152,7 @@ export default function NouvelleDepense() {
           <Pressable onPress={choisirNouvelleCategorie} style={[styles.boutonAjouter, { backgroundColor: colors.accent }]}>
             <Feather name="check" size={16} color="#fff" />
           </Pressable>
-          {/* Annuler : referme la saisie sans créer de catégorie */}
+
           <Pressable
             onPress={() => { setSaisieCategorie(false); setCategoriePerso(""); }}
             style={[styles.boutonAjouter, { borderWidth: 1, borderColor: colors.border }]}
@@ -170,7 +164,6 @@ export default function NouvelleDepense() {
 
       <ChampTexte label={t("depenses_montant", langue)} icone="dollar-sign" valeur={montant} onChange={setMontant} clavier="numeric" placeholder="0" />
 
-      {/* Date, mode de paiement, référence et récurrence */}
       <Text style={styles.label}>{t("depense_date", langue)}</Text>
       <Pressable onPress={() => setAfficherDate(true)} style={[styles.selecteur, { borderColor: colors.border, backgroundColor: colors.surface }]}>
         <Feather name="calendar" size={16} color={colors.accent} />
@@ -208,7 +201,6 @@ export default function NouvelleDepense() {
       />
       <ChampTexte label={t("depense_reference", langue)} icone="hash" valeur={reference} onChange={setReference} placeholder={t("depense_reference_ph", langue)} />
 
-      {/* Lien fournisseur : sélection directe au lieu d'une saisie libre */}
       {fournisseurs.length > 0 && (
         <>
           <Text style={styles.label}>{t("depense_fournisseur", langue)}</Text>
@@ -227,7 +219,6 @@ export default function NouvelleDepense() {
         </>
       )}
 
-      {/* Lien produit : bouton qui ouvre un menu déroulant + saisie manuelle */}
       <Text style={styles.label}>{t("depense_produit_concerne", langue)}</Text>
       {saisieProduitManuel ? (
         <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
@@ -258,7 +249,6 @@ export default function NouvelleDepense() {
         </Pressable>
       )}
 
-      {/* Menu déroulant des produits */}
       <Modal visible={menuProduitOuvert} transparent animationType="fade" onRequestClose={() => setMenuProduitOuvert(false)}>
         <Pressable style={styles.fondModal} onPress={() => setMenuProduitOuvert(false)}>
           <Pressable style={[styles.feuilleModal, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={(e) => e.stopPropagation()}>
@@ -280,7 +270,7 @@ export default function NouvelleDepense() {
                   {produitId === p.id && <Feather name="check" size={16} color={colors.accent} />}
                 </Pressable>
               ))}
-              {/* Saisie manuelle d'un produit non listé */}
+
               <Pressable
                 onPress={() => { setProduitId(null); setSaisieProduitManuel(true); setMenuProduitOuvert(false); }}
                 style={[styles.ligneModal, { borderBottomColor: colors.border }]}
@@ -295,9 +285,6 @@ export default function NouvelleDepense() {
 
       <ChampTexte label={t("depenses_description", langue)} icone="file-text" valeur={description} onChange={setDescription} multiligne />
 
-      {/* Champs personnalisés : les champs ajoutés apparaissent AU-DESSUS des
-          puces de suggestion — on voit immédiatement ce qu'on vient d'ajouter,
-          sans scroller. */}
       <Text style={styles.label}>{t("champs_personnalises", langue)}</Text>
 
       {champs.map((c, i) => (
@@ -322,7 +309,6 @@ export default function NouvelleDepense() {
         </View>
       ))}
 
-      {/* Suggestions rapides (même principe que "Informations supplémentaires" produit) */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
         {["champ_sugg_recu", "champ_sugg_paiement", "champ_sugg_note"].map((cle) => {
           const nom = t(cle as any, langue);

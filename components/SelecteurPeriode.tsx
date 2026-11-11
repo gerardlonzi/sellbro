@@ -45,8 +45,7 @@ export function SelecteurPeriode({ periode,onChange, plan, personnalise, onPerso
           return (
             <Pressable
               key={p.id}
-              // Période verrouillée (version gratuite) : `onVerrouille` permet
-              // d'afficher le paywall ; sinon on retombe sur la LimitePopup.
+
               onPress={() => (verrouille ? (onVerrouille ? onVerrouille() : setAfficherLimite(true)) : onChange(p.id))}
               style={[styles.puce, { borderColor: actif ? colors.accent : colors.border, borderWidth: actif ? 1.5 : 1, opacity: verrouille ? 0.6 : 1 }]}
             >

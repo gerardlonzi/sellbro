@@ -1,15 +1,5 @@
-// Edge Function : suppression totale d'un compte à la demande de l'utilisateur.
-// Appelée depuis l'écran « Mon compte » de l'app, après double confirmation.
-//
-// Elle supprime l'identité auth (`auth.users`), ce qui entraîne en cascade le
-// profil (`profiles` référence auth.users avec ON DELETE CASCADE) puis toutes
-// les données métier (chaque table référence profiles.id avec ON DELETE
-// CASCADE). Elle efface aussi les images de l'utilisateur dans Storage, qui ne
-// participent pas à la cascade SQL.
-//
-// Déploiement : supabase functions deploy supprimer-compte
-// Aucun secret à ajouter : SUPABASE_URL / SUPABASE_ANON_KEY /
-// SUPABASE_SERVICE_ROLE_KEY sont fournis par défaut aux Edge Functions.
+
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const CORS = {
@@ -34,7 +24,6 @@ Deno.serve(async (req) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 
-    // 1) Identifie l'appelant avec SON jeton : on ne peut supprimer que soi.
     const clientUser = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -43,9 +32,6 @@ Deno.serve(async (req) => {
 
     const supabaseAdmin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    // 2) Efface les images de l'utilisateur (bucket images-boutika), dossier
-    //    produits/ et logos/ préfixés par son id. Les erreurs ici n'empêchent
-    //    pas la suppression du compte : un dossier vide ou absent n'est pas bloquant.
     for (const dossier of ["produits", "logos"]) {
       const prefixe = `${dossier}/${user.id}`;
       try {
@@ -59,7 +45,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 3) Supprime l'identité : tout le reste part en cascade.
     const { error: errSuppression } = await supabaseAdmin.auth.admin.deleteUser(user.id);
     if (errSuppression) return json({ error: errSuppression.message }, 500);
 

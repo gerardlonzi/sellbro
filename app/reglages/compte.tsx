@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Pressable, ScrollView, StyleSheet, Alert, ActivityIndicator } from "react-native";
+import { View, Pressable, ScrollView, StyleSheet, Alert, ActivityIndicator, KeyboardAvoidingView } from "react-native";
 import { Text, TextInput } from "@/components/Texte";
 import { router } from "expo-router";
 import { useTheme } from "@/lib/theme/ThemeProvider";
@@ -13,15 +13,8 @@ import { avecTimeout } from "@/lib/timeout";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useConnexion } from "@/lib/useConnexion";
 
-// L'email vient de getUser() (réseau) : on le met en cache pour l'afficher
-// aussi hors ligne.
 const CLE_EMAIL = "boutika_user_email";
 
-// Suppression de compte : l'utilisateur efface TOUTES ses données.
-// La séquence tente d'abord l'Edge Function `supprimer-compte` (qui efface
-// aussi l'identité de connexion), et retombe sur la RPC `supprimer_mon_compte`
-// (données seules) si la fonction n'est pas déployée. Dans les deux cas, les
-// données métier disparaissent.
 export default function Compte() {
   const { colors } = useTheme();
   const { langue } = useLangue();
@@ -35,12 +28,11 @@ export default function Compte() {
   const motRequis = t("compte_supprimer_mot", langue);
 
   useEffect(() => {
-    // Cache local d'abord : l'email s'affiche immédiatement, même hors ligne.
+
     AsyncStorage.getItem(CLE_EMAIL).then((cache) => {
       if (cache) setEmail(cache);
     });
-    // getUser() est un appel RÉSEAU : timeout court, sinon l'écran reste vide
-    // hors ligne. En cas de succès, on rafraîchit le cache.
+
     avecTimeout(supabase.auth.getUser(), 4000)
       .then(({ data }) => {
         if (data.user?.email) {
@@ -51,8 +43,6 @@ export default function Compte() {
       .catch(() => {});
   }, []);
 
-  // Le bouton n'est actif qu'une fois le mot-clé recopié exactement, et
-  // uniquement EN LIGNE : impossible de supprimer un compte sans connexion.
   const pret = motSaisi.trim().toUpperCase() === motRequis.toUpperCase() && !enCours && enLigne;
 
   function confirmer() {
@@ -68,36 +58,28 @@ export default function Compte() {
   }
 
   async function executer() {
-    // Double protection : même si l'état du bouton est contourné, jamais de
-    // suppression sans connexion.
+
     if (enCours || !enLigne) return;
     setEnCours(true);
     try {
-      // 1) Edge Function : efface aussi l'identité de connexion (auth.users).
+
       let serveurPurge = false;
       try {
         const { error } = await avecTimeout(supabase.functions.invoke("supprimer-compte"), 15000);
         serveurPurge = !error;
       } catch {
-        // Fonction non déployée ou réseau : on bascule sur la RPC ci-dessous.
       }
 
-      // 2) Repli : la RPC supprime le profil, donc toutes les données métier
-      //    (ON DELETE CASCADE sur chaque table), mais pas l'identité de connexion.
       if (!serveurPurge) {
         const { error } = await avecTimeout(supabase.rpc("supprimer_mon_compte"), 15000);
         if (error) throw error;
       }
 
-      // 3) Purge locale : la base et les caches ne doivent garder aucune trace.
       await database.write(async () => {
         await database.unsafeResetDatabase();
       });
       await AsyncStorage.clear();
 
-      // 4) Déconnexion puis RÉINITIALISATION de la navigation : dismissAll
-      //    vide la pile (sinon le bouton retour ramenait aux réglages, sur un
-      //    compte qui n'existe plus), puis on ouvre la connexion.
       await supabase.auth.signOut();
       showToast(t("compte_supprimer_ok", langue), "success");
       router.dismissAll();
@@ -110,9 +92,9 @@ export default function Compte() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background, padding: 14, paddingTop: 50 }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background, padding: 14, paddingTop: 50 }} behavior="padding">
       <EnteteEcran titre={t("compte_titre", langue)} onRetour={() => router.back()} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Carte style={{ marginBottom: 16 }}>
           <View style={styles.ligne}>
             <PuceIcone icone="mail" ton="bleu" taille={34} />
@@ -123,8 +105,6 @@ export default function Compte() {
           </View>
         </Carte>
 
-        {/* Zone dangereuse : visuellement distincte (bordure et fond rouges) pour
-            qu'elle ne soit pas confondue avec un simple réglage. */}
         <Carte style={{ borderColor: colors.danger, backgroundColor: colors.dangerBg }}>
           <View style={styles.ligne}>
             <PuceIcone icone="alert-triangle" ton="rose" taille={34} />
@@ -176,7 +156,7 @@ export default function Compte() {
           </Pressable>
         </Carte>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

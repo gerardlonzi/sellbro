@@ -12,6 +12,7 @@ import { useCurrency } from "@/lib/currency/CurrencyProvider";
 import { Carte, EnteteEcran } from "@/components/UI";
 import { Apparition, PressableAnime } from "@/components/anim";
 import { CarteAbonnement } from "@/components/CarteAbonnement";
+import { QuotaIA } from "@/components/QuotaIA";
 import { PuceIcone, TonPuce } from "@/components/PuceIcone";
 import { sAbonnerSync, EtatSync } from "@/lib/sync/syncStatus";
 import { synchroniserPourUtilisateurCourant } from "@/lib/database/sync";
@@ -29,7 +30,6 @@ export default function Reglages() {
 
   useEffect(() => sAbonnerSync(setEtatSync), []);
 
-  // Recharge l'état de l'essai à chaque focus (jours restants à jour).
   useFocusEffect(
     useCallback(() => {
       essai.recharger();
@@ -43,9 +43,9 @@ export default function Reglages() {
 
         <Apparition>
           <CarteAbonnement />
+          <QuotaIA />
         </Apparition>
 
-        {/* État de synchronisation + déclenchement manuel */}
         <Apparition delai={70}>
         <Carte style={{ marginBottom: 12 }}>
           <View style={styles.ligneReglage}>
@@ -90,9 +90,7 @@ export default function Reglages() {
               <View>
                 <Text style={{ color: colors.textPrimary, fontSize: 13 }}>{t("reglages_theme_sombre", langue)}</Text>
                 <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 1 }}>
-                  {/* « auto » n'est pas une troisième position du switch : c'est
-                      l'état initial, tant que l'utilisateur n'a rien choisi.
-                      On l'affiche donc comme une information, pas comme un mode. */}
+
                   {mode === "auto"
                     ? `${t("reglages_theme_auto", langue)} · ${t(isDark ? "reglages_theme_sombre" : "reglages_theme_clair", langue)}`
                     : t(`reglages_theme_${mode}` as any, langue)}
@@ -128,8 +126,7 @@ export default function Reglages() {
           <LigneReglage icone="file-text" ton="violet" label={t("reglages_export_comptable", langue)} onPress={() => router.push("/export")} />
           <LigneReglage icone="file-text" ton="lilas" label={t("factures_titre", langue)} onPress={() => router.push("/factures")} />
           <LigneReglage icone="activity" ton="ambre" label={t("reglages_journal", langue)} onPress={() => router.push("/journal")} />
-          <LigneReglage icone="headphones" ton="vert" label={t("reglages_contact", langue)} onPress={() => router.push("/contact")} />
-          <LigneReglage icone="activity" ton="bleu" label={t("reglages_diagnostic", langue)} onPress={() => router.push("/reglages/diagnostic")} dernier />
+          <LigneReglage icone="headphones" ton="vert" label={t("reglages_contact", langue)} onPress={() => router.push("/contact")} dernier />
         </Carte>
         </Apparition>
 
@@ -150,9 +147,6 @@ function SectionTitre({ titre }: { titre: string }) {
   return <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: "700", letterSpacing: 0.8, marginBottom: 8, marginLeft: 4, textTransform: "uppercase" }}>{titre}</Text>;
 }
 
-// `ton` est explicite plutôt que déduit du nom d'icône : deux lignes voisines
-// peuvent partager la même icône (file-text sert à l'export et aux factures) et
-// doivent pourtant se distinguer d'un coup d'œil.
 function LigneReglage({ icone, ton, label, dernier, onPress }: { icone: any; ton: TonPuce; label: string; dernier?: boolean; onPress?: () => void }) {
   const { colors } = useTheme();
   return (

@@ -4,9 +4,6 @@ import { Animated, Easing, Image, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Text } from "@/components/Texte";
 
-// Écran d'ouverture animé : prend le relais du splash natif (même logo, même
-// position) puis s'anime — le logo respire, un halo s'élargit, le nom de la
-// marque apparaît — et se dissout pour révéler l'app. Dure ~1,6 s.
 export function SplashAnime({ onTermine }: { onTermine: () => void }) {
   const langue = detecterLangueSysteme();
   const logo = useRef(new Animated.Value(0)).current;

@@ -8,9 +8,6 @@ import { familleDepuisPoids } from "@/lib/theme/typography";
 
 type NomIcone = keyof typeof Ionicons.glyphMap;
 
-// Chaque onglet a sa paire : contour au repos, PLEINE quand il est actif.
-// Feather n'a aucune variante pleine — d'où Ionicons, utilisé uniquement ici.
-// Le reste de l'app continue d'utiliser Feather.
 const ICONES: Record<string, { actif: NomIcone; inactif: NomIcone }> = {
   accueil: { actif: "home", inactif: "home-outline" },
   stock: { actif: "cube", inactif: "cube-outline" },
@@ -19,8 +16,6 @@ const ICONES: Record<string, { actif: NomIcone; inactif: NomIcone }> = {
   dashboard: { actif: "stats-chart", inactif: "stats-chart-outline" },
 };
 
-// Icône d'onglet animée : au passage en actif elle « saute » légèrement et
-// une pastille translucide apparaît derrière elle.
 function IconeOnglet({ nom, focused, couleur, fond }: { nom: NomIcone; focused: boolean; couleur: string; fond: string }) {
   const v = useRef(new Animated.Value(focused ? 1 : 0)).current;
   useEffect(() => {
@@ -49,8 +44,8 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={({ route }) => ({
         headerShown: false,
-        // Fondu entre onglets au lieu d'une coupure sèche.
-        animation: "fade",
+
+        animation: "none",
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: { fontFamily: familleDepuisPoids(600), fontSize: 10.5, marginTop: -2 },
@@ -77,7 +72,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="accueil" options={{ title: t("onglet_accueil", langue) }} />
       <Tabs.Screen name="stock" options={{ title: t("onglet_stock", langue) }} />
       <Tabs.Screen name="ventes" options={{ title: t("onglet_ventes", langue) }} />
-      {/* « Plus » remplace l'ancien onglet Clients, juste avant Dashboard. */}
+
       <Tabs.Screen name="plus" options={{ title: t("onglet_plus", langue) }} />
       <Tabs.Screen name="dashboard" options={{ title: t("onglet_dashboard", langue) }} />
     </Tabs>
