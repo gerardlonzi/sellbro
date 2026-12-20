@@ -1,8 +1,8 @@
-diff --git a/native/android-jsi/src/main/cpp/CMakeLists.txt b/native/android-jsi/src/main/cpp/CMakeLists.txt
-index 1111111..2222222 100644
---- a/native/android-jsi/src/main/cpp/CMakeLists.txt
-+++ b/native/android-jsi/src/main/cpp/CMakeLists.txt
-@@ -84,6 +84,7 @@ add_library(watermelondb-jsi SHARED
+diff --git a/node_modules/@nozbe/watermelondb/native/android-jsi/src/main/cpp/CMakeLists.txt b/node_modules/@nozbe/watermelondb/native/android-jsi/src/main/cpp/CMakeLists.txt
+index 79d961e..3b53440 100644
+--- a/node_modules/@nozbe/watermelondb/native/android-jsi/src/main/cpp/CMakeLists.txt
++++ b/node_modules/@nozbe/watermelondb/native/android-jsi/src/main/cpp/CMakeLists.txt
+@@ -85,5 +85,6 @@ add_library(watermelondb-jsi SHARED
  
  target_link_libraries(watermelondb-jsi
                        # link with these libraries:
