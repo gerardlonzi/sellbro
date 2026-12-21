@@ -138,6 +138,7 @@ Deno.serve(async (req) => {
       .from("document_scans")
       .select("*", { count: "exact", head: true })
       .eq("user_id", user.id)
+      .eq("source", "scan")
       .neq("status", "echouee")
       .gte("created_at", debutMois.toISOString());
     if ((scansUtilises ?? 0) >= quotaScan) return json({ error: "quota_epuise" }, 403);

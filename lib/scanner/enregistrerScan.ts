@@ -144,18 +144,21 @@ export async function enregistrerScan(choix: ChoixEnregistrement): Promise<Resul
     lignes: choix.lignes,
     statut: "validee",
     scanId: choix.scanId,
+    source: choix.source === "vocal" ? "vocal" : "scan",
     remoteIdsParProduitId: await remoteIdsParProduitId(userId).catch(() => new Map()),
   }).catch(() => {});
 
   return "ok";
 }
 
-export async function rejeterScan(userId: string, document: ExtractedDocument, lignes: LigneScannee[]): Promise<void> {
+export async function rejeterScan(userId: string, document: ExtractedDocument, lignes: LigneScannee[], scanId?: string, source?: "scan" | "vocal"): Promise<void> {
   await enregistrerAuditScan({
     userId,
     document,
     lignes,
     statut: "rejetee",
+    scanId,
+    source,
     remoteIdsParProduitId: await remoteIdsParProduitId(userId).catch(() => new Map()),
   }).catch(() => {});
 }

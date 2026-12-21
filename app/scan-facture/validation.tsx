@@ -31,6 +31,7 @@ import { useToast } from "@/lib/toast/ToastProvider";
 import { obtenirUserId } from "@/lib/auth/userCache";
 
 import { peutEcrire } from "@/lib/trial/gate";
+import { useAccesIA } from "@/lib/ia/useAccesIA";
 
 import { afficherPaywall } from "@/lib/trial/paywall";
 
@@ -135,6 +136,7 @@ export default function ValidationScan() {
 
 
   const scan = useMemo(() => lireScanEnCours(), []);
+  const { accesScan, accesVocal } = useAccesIA();
 
   const document = scan?.document;
 
@@ -422,7 +424,7 @@ export default function ValidationScan() {
 
         onPress: async () => {
 
-          if (userId && document) await rejeterScan(userId, document, lignes.map((l) => l.ligne)).catch(() => { });
+          if (userId && document) await rejeterScan(userId, document, lignes.map((l) => l.ligne), scan?.scanId, scan?.source).catch(() => { });
 
           viderScanEnCours();
 
@@ -444,7 +446,9 @@ export default function ValidationScan() {
 
 
 
-    if (!(await peutEcrire())) {
+    // Un plan (même gratuit) qui a un quota IA > 0 peut enregistrer le résultat de SES scans / dictées.
+    const accesIAPlan = scan?.source === "vocal" ? accesVocal : accesScan;
+    if (!accesIAPlan && !(await peutEcrire())) {
 
       afficherPaywall(langue, () => router.push("/premium"));
 

@@ -18,7 +18,6 @@ import { definirScanEnCours } from "@/lib/scanner/scanEnCours";
 import { chargerCandidatsProduits } from "@/lib/scanner/candidats";
 import { obtenirUserId } from "@/lib/auth/userCache";
 import { useAccesIA } from "@/lib/ia/useAccesIA";
-import { peutEcrire } from "@/lib/trial/gate";
 import { compterUsageIA } from "@/lib/plan/usageIA";
 import { afficherPaywall } from "@/lib/trial/paywall";
 
@@ -108,7 +107,7 @@ export default function ScannerDocument() {
 
   async function verifierAcces(): Promise<boolean> {
 
-    if (!accesScan || !(await peutEcrire())) {
+    if (!accesScan) {
       afficherPaywall(langue, () => router.push("/premium"), { raison: "ia" });
       return false;
     }

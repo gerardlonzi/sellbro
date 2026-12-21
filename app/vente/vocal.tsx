@@ -11,7 +11,6 @@ import { useTheme } from "@/lib/theme/ThemeProvider";
 import { useLangue, t } from "@/lib/i18n";
 import { transcrireAudio } from "@/lib/ai/voice";
 import { useAccesIA } from "@/lib/ia/useAccesIA";
-import { peutEcrire } from "@/lib/trial/gate";
 import { compterUsageIA } from "@/lib/plan/usageIA";
 import { afficherPaywall } from "@/lib/trial/paywall";
 import { obtenirUserId } from "@/lib/auth/userCache";
@@ -84,7 +83,7 @@ export default function EnregistrementVocal() {
 
   async function demarrer() {
 
-    if (!accesVocal || !(await peutEcrire())) {
+    if (!accesVocal) {
       afficherPaywall(langue, () => router.push("/premium"), { raison: "ia" });
       return;
     }

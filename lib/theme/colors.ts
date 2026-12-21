@@ -4,6 +4,9 @@ export const lightColors = {
   background: "#F4F7F6",
   surface: "#FFFFFF",
   surfaceElevee: "#FFFFFF",
+  /** Fond des champs de saisie : blanc pur en clair (jamais confondu avec le fond de page grisé), bordure plus marquée. */
+  champ: "#FFFFFF",
+  champBordure: "#C5D2CD",
   border: "#E2E9E6",
   textPrimary: "#0E1A16",
   textSecondary: "#47585A",
@@ -46,6 +49,8 @@ export const darkColors = {
   background: "#0C1412",
   surface: "#141F1C",
   surfaceElevee: "#1A2824",
+  champ: "#0F1A17",
+  champBordure: "#33443F",
   border: "#25332F",
   textPrimary: "#EEF5F2",
   textSecondary: "#A9BBB5",

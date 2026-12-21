@@ -1,5 +1,9 @@
 import { supabase } from "@/lib/supabase/client";
 import { avecTimeout } from "@/lib/timeout";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+/** Dernière version des plans lue en ligne (prix inclus) : affichée hors ligne à la place de toute valeur en dur. */
+const CLE_CACHE_PLANS = "plans_cache_v1";
 
 export type PlanId = "gratuit" | "starter" | "premium";
 
@@ -79,7 +83,11 @@ export async function chargerPlans(): Promise<Record<PlanId, Plan>> {
   }
 
   if (error || !data) {
-    console.warn("Impossible de lire les plans depuis Supabase, utilisation des valeurs par défaut.");
+    console.warn("Impossible de lire les plans depuis Supabase : dernière version connue.");
+    try {
+      const brut = await AsyncStorage.getItem(CLE_CACHE_PLANS);
+      if (brut) return { ...PLANS_PAR_DEFAUT, ...(JSON.parse(brut) as Record<PlanId, Plan>) };
+    } catch {}
     return PLANS_PAR_DEFAUT;
   }
 
@@ -109,6 +117,7 @@ export async function chargerPlans(): Promise<Record<PlanId, Plan>> {
   }
 
   planCache = resultat;
+  AsyncStorage.setItem(CLE_CACHE_PLANS, JSON.stringify(resultat)).catch(() => {});
   return resultat;
 }
 

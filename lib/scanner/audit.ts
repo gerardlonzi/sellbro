@@ -15,6 +15,8 @@ export async function enregistrerAuditScan(params: {
   lignes: LigneScannee[];
   statut: "validee" | "rejetee";
   scanId?: string;
+  /** « vocal » : une dictée ne doit JAMAIS consommer le quota de scans. */
+  source?: "scan" | "vocal";
 
   remoteIdsParProduitId: Map<string, string>;
 }): Promise<ResultatAudit> {
@@ -53,6 +55,7 @@ export async function enregistrerAuditScan(params: {
           .from("document_scans")
           .insert({
             user_id: userId,
+            source: params.source === "vocal" ? "vocal" : "scan",
             document_type: document.documentType,
             raw_extraction: document,
             status: statut,

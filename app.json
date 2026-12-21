@@ -52,6 +52,12 @@
     "locales": {
       "fr": "./locales/fr.json",
       "en": "./locales/en.json"
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "976e2da4-7869-49b5-92da-bd154a8753ba"
+      }
     }
   }
 }

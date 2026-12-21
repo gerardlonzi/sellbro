@@ -644,7 +644,8 @@ async function executerSynchro(userId: string, tirer: boolean) {
       await AsyncStorage.setItem(cleTiragesInitial(userId), "1").catch(() => {});
       synchroniserPreferences(userId).catch(() => {});
     }
-    signalerModificationDonnees();
+    // Un simple envoi (push) ne change rien à l'écran : on ne force un rafraîchissement que si des données ont été tirées.
+    if (tirer) signalerModificationDonnees();
     prechargerToutesLesImages(userId).catch(() => {});
     setEtatSync("complete");
   } catch (err) {

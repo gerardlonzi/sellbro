@@ -17,7 +17,7 @@ import { envoyerCodeEmail } from "@/lib/auth/emailVerification";
 import { supabase } from "@/lib/supabase/client";
 
 export default function OnboardingBoutique() {
-  const { colors } = useTheme();
+  const {isDark, colors } = useTheme();
   const { langue, changerLangue } = useLangue();
   const { showToast } = useToast();
   const { devise } = useCurrency();
@@ -100,7 +100,7 @@ export default function OnboardingBoutique() {
       retour={false}
       pied={
         <Pressable onPress={() => router.push("/(auth)/connexion")} hitSlop={10}>
-          <Text style={{ color: "#fff", fontSize: 13.5, fontWeight: "600" }}>{t("deja_compte", langue)}</Text>
+          <Text style={{color:isDark ? "#fff" : "#000", fontSize: 13.5, fontWeight: "600" }}>{t("deja_compte", langue)}</Text>
         </Pressable>
       }
     >
@@ -123,7 +123,8 @@ export default function OnboardingBoutique() {
       <EtiquetteAuth>{t("label_devise", langue)}</EtiquetteAuth>
       <Pressable
         onPress={() => router.push("/devise")}
-        style={{ flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1.5, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 15, marginBottom: 18, borderColor: colors.border, backgroundColor: colors.background }}
+        style={{ flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1.5, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 15, marginBottom: 18, borderColor: colors.border, backgroundColor: isDark ? "rgba(18,28,25,0.82)" : "rgba(255,255,255,0.94)",
+        }}
       >
         <Feather name="dollar-sign" size={18} color={colors.textMuted} />
         <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 15.5 }} numberOfLines={1}>{devise.nom}</Text>

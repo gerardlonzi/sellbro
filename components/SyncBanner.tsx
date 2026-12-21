@@ -1,82 +1,21 @@
 import { useEffect, useState } from "react";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { sAbonnerSync, EtatSync } from "@/lib/sync/syncStatus";
 
+/** La synchronisation se fait en silence : plus de pastille qui tourne en bas de l'écran. */
 export function SyncBanner() {
-  const { colors } = useTheme();
-  const [etat, setEtat] = useState<EtatSync>("idle");
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => sAbonnerSync(setEtat), []);
-
-  useEffect(() => {
-    if (etat === "syncing") {
-      setVisible(true);
-      return;
-    }
-    if (etat === "complete") {
-      setVisible(true);
-      const minuteur = setTimeout(() => setVisible(false), 2500);
-      return () => clearTimeout(minuteur);
-    }
-    setVisible(false);
-  }, [etat]);
-
-  if (!visible) return null;
-
-  const syncing = etat === "syncing";
-
-  return (
-    <View pointerEvents="none" style={styles.conteneur}>
-      <View style={[styles.pastille, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Feather name="cloud" size={16} color={syncing ? colors.accent : colors.success} />
-        <View style={[styles.badge, { backgroundColor: colors.surface }]}>
-          {syncing ? (
-            <ActivityIndicator size={10} color={colors.accent} />
-          ) : (
-            <Feather name="check" size={9} color={colors.success} />
-          )}
-        </View>
-      </View>
-    </View>
-  );
+  return null;
 }
 
+/** Silencieux : rien pendant la synchronisation ni après un succès. Seule une erreur persistante est signalée. */
 export function IndicateurSync() {
   const { colors } = useTheme();
   const [etat, setEtat] = useState<EtatSync>("idle");
-  const [montreCoche, setMontreCoche] = useState(false);
-
   useEffect(() => sAbonnerSync(setEtat), []);
-
-  useEffect(() => {
-    if (etat !== "complete") {
-      setMontreCoche(false);
-      return;
-    }
-    setMontreCoche(true);
-    const minuteur = setTimeout(() => setMontreCoche(false), 2500);
-    return () => clearTimeout(minuteur);
-  }, [etat]);
-
-  if (etat === "syncing") {
-    return <ActivityIndicator size="small" color={colors.accent} style={{ marginRight: 10 }} />;
-  }
-  if (etat === "error") {
-    return <Feather name="cloud-off" size={18} color={colors.danger} style={{ marginRight: 10 }} />;
-  }
-  return (
-    <View style={{ marginRight: 10 }}>
-      <Feather name="cloud" size={18} color={montreCoche ? colors.success : colors.textMuted} />
-      {montreCoche && (
-        <View style={[styles.miniCoche, { backgroundColor: colors.success }]}>
-          <Feather name="check" size={7} color="#fff" />
-        </View>
-      )}
-    </View>
-  );
+  if (etat !== "error") return null;
+  return <Feather name="cloud-off" size={18} color={colors.danger} style={{ marginRight: 10 }} />;
 }
 
 const styles = StyleSheet.create({

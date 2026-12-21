@@ -19,6 +19,8 @@ import { supprimerEnregistrement } from "@/lib/database/supprimer";
 import { televerserImagesLocales, estImageLocale } from "@/lib/storage/images";
 import { synchroniserPourUtilisateurCourant } from "@/lib/database/sync";
 import { calculerBenefice } from "@/lib/ventes/benefice";
+import { BlocDetail } from "@/components/BlocDetail";
+import type { ChampsDetail } from "@/lib/produits/detail";
 import { ImageCachee } from "@/components/ImageCachee";
 import { AvatarNom } from "@/components/AvatarNom";
 import { useCurrency } from "@/lib/currency/CurrencyProvider";
@@ -31,6 +33,7 @@ export default function DetailProduit() {
   const { width: largeur } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [chargement, setChargement] = useState(true);
+  const [detail, setDetail] = useState<ChampsDetail | null>(null);
   const [enregistrement, setEnregistrement] = useState(false);
   const [nom, setNom] = useState("");
   const [prixVente, setPrixVente] = useState("");
@@ -59,6 +62,10 @@ export default function DetailProduit() {
       setQuantite(String(p.quantiteStock));
       setSeuilAlerte(String(p.seuilAlerte));
       setChampsSupp(p.champsSupplementaires ?? {});
+      {
+        const c0: any = p.champsSupplementaires ?? {};
+        setDetail(Number(c0.unites_par_lot) >= 2 ? { unites_par_lot: String(c0.unites_par_lot), unite_gros: c0.unite_gros ?? "", unite_detail: c0.unite_detail ?? "", prix_detail: c0.prix_detail ? String(c0.prix_detail) : "" } : null);
+      }
 
       const cs = p.champsSupplementaires ?? {};
       try {
@@ -136,7 +143,12 @@ export default function DetailProduit() {
       const nouveauPrix = Number(prixVente);
       const nouveauStock = Number(quantite) || 0;
 
-      const nouveauxChamps = { ...champsSupp };
+      const nouveauxChamps: Record<string, string> = { ...champsSupp };
+      for (const k of ["unites_par_lot", "unite_gros", "unite_detail", "prix_detail", "reste_detail"]) if (!detail || (k === "reste_detail" && false)) delete nouveauxChamps[k];
+      if (detail && Number(detail.unites_par_lot) >= 2) {
+        nouveauxChamps.unites_par_lot = String(Number(detail.unites_par_lot));
+        for (const k of ["unite_gros", "unite_detail", "prix_detail"] as const) { if (detail[k]) nouveauxChamps[k] = detail[k] as string; else delete nouveauxChamps[k]; }
+      }
       delete nouveauxChamps.image_uri;
       if (imagesDistantes.length > 0) nouveauxChamps.images = JSON.stringify(imagesDistantes);
       else delete nouveauxChamps.images;
@@ -301,7 +313,12 @@ export default function DetailProduit() {
 
         <View style={[styles.groupe, { borderTopColor: colors.border }]}>
           <LigneInfo label={t("produit_prix_achat", langue)} valeur={prixAchat ? formater(Number(prixAchat)) : "—"} colors={colors} />
-          <LigneInfo label={t("x_marge", langue)} valeur={marge !== null ? `${marge} %` : "—"} colors={colors} />
+          <LigneInfo
+            label={marge !== null && marge < 0 ? (langue === "fr" ? "Perte" : "Loss") : t("x_marge", langue)}
+            valeur={marge !== null ? (marge < 0 ? `${Math.abs(marge)} %  (−${formater(Number(prixAchat) - Number(prixVente))} ${langue === "fr" ? "par unité" : "per unit"})` : `${marge} %`) : "—"}
+            colors={colors}
+            couleur={marge !== null && marge < 0 ? colors.danger : undefined}
+          />
           <LigneInfo label={t("x_valeur_stock", langue)} valeur={valeurStock > 0 ? formater(valeurStock) : "—"} colors={colors} />
           <LigneInfo label={t("produit_seuil", langue)} valeur={seuilAlerte || "—"} colors={colors} />
           {detailsSupp.map((d) => (
@@ -347,6 +364,7 @@ export default function DetailProduit() {
             <Champ label={t("produit_prix_vente", langue)} valeur={prixVente} onChange={setPrixVente} numerique colors={colors} style={{ flex: 1 }} />
             <Champ label={t("produit_prix_achat", langue)} valeur={prixAchat} onChange={setPrixAchat} numerique colors={colors} style={{ flex: 1 }} />
           </View>
+          <BlocDetail valeur={detail} onChange={setDetail} prixVente={Number(prixVente) || 0} prixAchat={Number(prixAchat) || 0} />
           <View style={styles.ligneDeux}>
             <Champ label={t("produit_quantite", langue)} valeur={quantite} onChange={setQuantite} numerique colors={colors} style={{ flex: 1 }} />
             <Champ label={t("produit_seuil", langue)} valeur={seuilAlerte} onChange={setSeuilAlerte} numerique colors={colors} style={{ flex: 1 }} />
@@ -379,11 +397,11 @@ export default function DetailProduit() {
   );
 }
 
-function LigneInfo({ label, valeur, colors }: { label: string; valeur: string; colors: any }) {
+function LigneInfo({ label, valeur, colors, couleur }: { label: string; valeur: string; colors: any; couleur?: string }) {
   return (
     <View style={[styles.ligneInfo, { borderBottomColor: colors.border }]}>
-      <Text style={{ color: colors.textSecondary, fontSize: 13.5 }}>{label}</Text>
-      <Text style={{ color: colors.textPrimary, fontSize: 13.5, fontWeight: "600", flexShrink: 1, textAlign: "right", marginLeft: 16 }} numberOfLines={2}>{valeur}</Text>
+      <Text style={{ color: couleur ?? colors.textSecondary, fontSize: 13.5 }}>{label}</Text>
+      <Text style={{ color: couleur ?? colors.textPrimary, fontSize: 13.5, fontWeight: couleur ? "800" : "600", flexShrink: 1, textAlign: "right", marginLeft: 16 }} numberOfLines={2}>{valeur}</Text>
     </View>
   );
 }

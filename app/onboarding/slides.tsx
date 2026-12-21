@@ -134,7 +134,6 @@ function SlideAnime({ actif, forte, children }: { actif: boolean; forte: string;
   }, [flot]);
   return (
     <View style={{ width: "100%", alignItems: "center" }}>
-      <Animated.View style={{ position: "absolute", width: 300, height: 300, borderRadius: 150, backgroundColor: forte, opacity: entree.interpolate({ inputRange: [0, 1], outputRange: [0, 0.1] }), transform: [{ scale: flot.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.1] }) }] }} />
       <Animated.View style={{ width: "100%", alignItems: "center", opacity: entree, transform: [{ scale: entree.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }, { translateY: flot.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }] }}>
         {children}
       </Animated.View>

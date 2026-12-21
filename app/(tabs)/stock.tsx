@@ -95,6 +95,7 @@ export default function Stock() {
 
   const [selection, setSelection] = useState<string[]>([]);
   const modeSelection = selection.length > 0;
+  const totalSelection = produits.filter((p) => selection.includes(p.id)).reduce((somme, p) => somme + (p.prix_vente || 0), 0);
   function basculerSelection(id: string) {
     setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   }
@@ -102,6 +103,11 @@ export default function Stock() {
     if (modeSelection) basculerSelection(p.id);
     else router.push(`/produit/${p.id}`);
   }
+  function creerVenteDepuisSelection() {
+    router.push({ pathname: "/vente/nouvelle", params: { produits: selection.join(",") } });
+    setSelection([]);
+  }
+
   async function supprimerSelection() {
     if (enregistrement || selection.length === 0) return;
     if (!(await peutEcrire())) { afficherPaywall(langue, () => router.push("/premium")); return; }
@@ -466,64 +472,25 @@ export default function Stock() {
         <View style={styles.actionsEntete}>
 
           <Pressable
-            onPress={() => router.push("/produit/scan")}
+            onPress={() => setRechercheOuverte(true)}
+            accessibilityLabel={t("stock_recherche", langue) as string}
             style={[styles.boutonEntete, { borderColor: colors.border }]}
           >
-            <MaterialCommunityIcons name="barcode-scan" size={17} color={colors.textSecondary} />
+            <Feather name="search" size={17} color={colors.textSecondary} />
           </Pressable>
 
-          <Pressable
-            onPress={() => setRechercheOuverte(true)}
-            style={[
-              styles.boutonEntete,
-              { borderColor: colors.border },
+          <Pressable onPress={() => setPanneauOuvert(true)} style={styles.boutonFiltreIcone}>
+            <Feather name="sliders" size={16} color={filtreActif ? colors.accent : colors.textSecondary} />
+          </Pressable>
+
+          <MenuContextuel
+            grand
+            actions={[
+              { label: t("x_scanner_code" as any, langue) as string, icone: "maximize", onPress: () => router.push("/produit/scan") },
+              { label: t(CLES_MODES[modeAffichage] as any, langue) as string, icone: ICONES_MODES[modeAffichage], onPress: basculerModeAffichage },
+              ...(plan?.exportComptable ? [{ label: t("export_titre", langue) as string, icone: "download" as const, onPress: () => router.push("/export") }] : []),
             ]}
-          >
-            <Feather
-              name="search"
-              size={17}
-              color={colors.textSecondary}
-            />
-          </Pressable>
-
-          <Pressable
-            onPress={basculerModeAffichage}
-            accessibilityLabel={t(CLES_MODES[modeAffichage] as any, langue) as string}
-            style={[styles.boutonEntete, { borderColor: colors.border, borderWidth: 1 }]}
-          >
-            <Feather name={ICONES_MODES[modeAffichage]} size={16} color={colors.textSecondary} />
-          </Pressable>
-
-          <Pressable
-            onPress={() => setPanneauOuvert(true)}
-            style={styles.boutonFiltreIcone}
-          >
-            <Feather
-              name="sliders"
-              size={16}
-              color={
-                filtreActif
-                  ? colors.accent
-                  : colors.textSecondary
-              }
-            />
-          </Pressable>
-
-          {plan?.exportComptable && (
-            <Pressable
-              onPress={() => router.push("/export")}
-              style={[
-                styles.boutonExport,
-                { borderColor: colors.border },
-              ]}
-            >
-              <Feather
-                name="download"
-                size={16}
-                color={colors.textSecondary}
-              />
-            </Pressable>
-          )}
+          />
         </View>
       </View>
 
@@ -683,10 +650,16 @@ export default function Stock() {
           <Pressable onPress={() => setSelection([])} style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
             <Text style={{ color: colors.textSecondary, fontWeight: "600", fontSize: 13 }}>{t("x_annuler_selection", langue)}</Text>
           </Pressable>
-          <Text style={{ flex: 1, textAlign: "center", color: colors.textPrimary, fontWeight: "700", fontSize: 13 }}>{selection.length}</Text>
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <Text style={{ color: colors.textMuted, fontSize: 11 }}>{selection.length} {t("x_selectionnes" as any, langue) as string}</Text>
+            <Text style={{ color: colors.textPrimary, fontWeight: "800", fontSize: 14 }}>{formater(totalSelection)}</Text>
+          </View>
+          <Pressable onPress={creerVenteDepuisSelection} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, backgroundColor: colors.accent }}>
+            <Feather name="shopping-cart" size={15} color="#fff" />
+            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>{t("x_creer_vente" as any, langue) as string}</Text>
+          </Pressable>
           <Pressable onPress={supprimerSelection} disabled={enregistrement} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, backgroundColor: colors.danger, opacity: enregistrement ? 0.6 : 1 }}>
             <Feather name="trash-2" size={15} color="#fff" />
-            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>{t("x_supprimer_selection", langue)}</Text>
           </Pressable>
         </View>
       ) : (

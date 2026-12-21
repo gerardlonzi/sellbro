@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Modal, KeyboardAvoidingView, Platform } from "react-native";
+import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Modal, KeyboardAvoidingView, Platform, Alert } from "react-native";
 import { Text, TextInput } from "@/components/Texte";
 import { router, useLocalSearchParams } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -15,8 +15,8 @@ import { usePays } from "@/lib/pays/PaysProvider";
 import { validerTelephone } from "@/lib/pays/validation";
 import { genererFichierFacturePdf } from "@/lib/export/genererPdf";
 import { synchroniserPourUtilisateurCourant } from "@/lib/database/sync";
-import * as Sharing from "expo-sharing";
-import * as Linking from "expo-linking";
+import { envoyerSurWhatsapp } from "@/lib/whatsapp/envoyer";
+import { creerFactureDepuisVentes } from "@/lib/factures/creerFacture";
 
 type StatsClient = {
   telephone: string | null;
@@ -111,6 +111,24 @@ export default function FicheClient() {
     }
   }
 
+  /** Demande confirmation, puis crée la facture à partir des ventes du client qui n'en ont pas encore. */
+  function proposerGeneration(userId: string): Promise<any | null> {
+    return new Promise((resolve) => {
+      Alert.alert(t("client_generer_titre" as any, langue) as string, t("client_generer_texte" as any, langue) as string, [
+        { text: t("client_generer_non" as any, langue) as string, style: "cancel", onPress: () => resolve(null) },
+        { text: t("client_generer_oui" as any, langue) as string, onPress: async () => {
+          try {
+            const ventes = (await database.get("ventes").query(Q.where("user_id", userId)).fetch()) as any[];
+            const ids = ventes.filter((v) => v.clientNom === nom).map((v) => v.id);
+            if (ids.length === 0) return resolve(null);
+            const factureId = await creerFactureDepuisVentes(userId, ids);
+            resolve(await database.get("factures" as any).find(factureId));
+          } catch { resolve(null); }
+        } },
+      ]);
+    });
+  }
+
   async function envoyer(telephone: string) {
     setEnvoiEnCours(true);
     try {
@@ -118,25 +136,14 @@ export default function FicheClient() {
       if (!userId) return;
 
       const factures = (await database.get("factures" as any).query(Q.where("user_id", userId), Q.sortBy("cree_le", Q.desc)).fetch()) as any[];
-      const facture = factures.find((f) => f.clientNom === nom);
-      if (!facture) {
-        showToast(t("client_aucune_facture", langue), "error");
-        return;
-      }
+      let facture = factures.find((f) => f.clientNom === nom);
+      if (!facture) facture = await proposerGeneration(userId);
+      if (!facture) return;
       const lignes = await database.get("facture_lignes" as any).query(Q.where("facture_id", facture.id)).fetch();
 
       const uri = await genererFichierFacturePdf(facture, lignes, langue);
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          mimeType: "application/pdf",
-          dialogTitle: `${t("factures_titre", langue)} ${facture.numero}`,
-        });
-      }
-
-      const numero = telephone.replace(/[^0-9]/g, "");
-      const message = encodeURIComponent(`${t("factures_titre", langue)} ${facture.numero}`);
-      await Linking.openURL(`https://wa.me/${numero}?text=${message}`).catch(() => {});
+      const ok = await envoyerSurWhatsapp({ telephone, pdfUri: uri, message: `${t("factures_titre", langue)} ${facture.numero} — ${(facture.total || 0).toLocaleString("fr-FR")} F` });
+      if (!ok) showToast(t("recu_whatsapp_indisponible" as any, langue) as string, "error");
     } finally {
       setEnvoiEnCours(false);
     }

@@ -555,7 +555,7 @@ export default function Dashboard() {
           </View>
         ) : (
           <View style={{ paddingBottom: 24 }}>
-            <Apparition style={{ marginTop: 6 }}>
+            <Apparition style={{ marginTop: 6 }} fondu={false}>
               <HeroStats
                 libelle={t("dashboard_ca", langue)}
                 valeur={formaterCompact(stats.ca)}
@@ -568,7 +568,7 @@ export default function Dashboard() {
               />
             </Apparition>
 
-            <Apparition delai={80}>
+            <Apparition delai={80} fondu={false}>
               <View style={styles.ligneDeuxCartes}>
                 <PressableAnime onPress={() => router.push({ pathname: "/stock", params: { statut: "rupture" } })} style={{ flex: 1 }}>
                   <TuileKpi icone="alert-triangle" ton="rose" valeur={String(ruptures)} libelle={t("stock_statut_rupture", langue)}
@@ -582,7 +582,7 @@ export default function Dashboard() {
             </Apparition>
 
             <TitreSection texte={t("dashboard_section_sorties", langue)} delai={120} />
-            <Apparition delai={140}>
+            <Apparition delai={140} fondu={false}>
               <View style={styles.ligneDeuxCartes}>
                 <PressableAnime onPress={() => router.push("/depenses")} style={{ flex: 1 }}>
                   <TuileKpi icone="credit-card" ton="rose" valeur={formaterCompact(stats.depenses)} libelle={t("depenses_titre", langue)} />

@@ -12,7 +12,7 @@ import { useTheme } from "@/lib/theme/ThemeProvider";
 export function TitreSection({ texte, delai = 0 }: { texte: string; delai?: number }) {
   const { colors } = useTheme();
   return (
-    <Apparition delai={delai} style={styles.titreLigne}>
+    <Apparition delai={delai} style={styles.titreLigne} fondu={false}>
       <View style={[styles.trait, { backgroundColor: colors.accent }]} />
       <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: "700", letterSpacing: 0.7, textTransform: "uppercase" }}>{texte}</Text>
     </Apparition>
@@ -24,7 +24,7 @@ export function CarteSection({
 }: { icone: keyof typeof Feather.glyphMap; ton?: TonPuce; titre: string; droite?: ReactNode; children: ReactNode; style?: ViewStyle; delai?: number }) {
   const { colors } = useTheme();
   return (
-    <Apparition delai={delai}>
+    <Apparition delai={delai} fondu={false}>
       <View style={[styles.carte, { backgroundColor: colors.surface, borderColor: colors.border }, ombre(colors, 1), style]}>
         <View style={styles.enteteCarte}>
           <PuceIcone icone={icone} ton={ton} taille={30} />

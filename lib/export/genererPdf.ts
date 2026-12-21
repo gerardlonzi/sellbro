@@ -344,8 +344,10 @@ export async function genererRecuPdf(
   telephone: string | null,
   lignes: { nom: string; quantite: number; prixUnitaire: number }[],
   total: number,
-  langue: "fr" | "en" = "fr"
-) {
+  langue: "fr" | "en" = "fr",
+  /** false : génère seulement le fichier (pour l'envoyer ailleurs, ex. directement dans le chat WhatsApp du client) */
+  ouvrirPartage = true
+): Promise<string | undefined> {
   const infos = await obtenirInfosBoutique();
   const l = L[langue];
 
@@ -386,6 +388,12 @@ export async function genererRecuPdf(
   const aaaa = d.getFullYear();
   const clientNettoye = (client ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   const base = langue === "fr" ? "Recu" : "Receipt";
-  await partager(html, clientNettoye ? `${base}-${clientNettoye}-${aaaa}-${mm}-${jj}.pdf` : `${base}-${aaaa}-${mm}-${jj}.pdf`, true);
+  const nomFichier = clientNettoye ? `${base}-${clientNettoye}-${aaaa}-${mm}-${jj}.pdf` : `${base}-${aaaa}-${mm}-${jj}.pdf`;
+  if (!ouvrirPartage) {
+    const { uri } = await Print.printToFileAsync({ html, width: LARGEUR_TICKET_PT, height: HAUTEUR_TICKET_PT });
+    await enregistrerActivite("impression", "ajout", "Reçu de vente généré");
+    return uri;
+  }
+  await partager(html, nomFichier, true);
   await enregistrerActivite("impression", "ajout", "Reçu de vente partagé");
 }

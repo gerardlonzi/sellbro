@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { View, Pressable } from "react-native";
+import { View, Pressable,Image } from "react-native";
 import { Text } from "@/components/Texte";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -87,7 +87,15 @@ export default function Connexion() {
   }
 
   return (
-    <EcranAuth titre={t("connexion_titre", langue)} sousTitre={t("connexion_sous_titre", langue)}>
+    <EcranAuth titre={t("connexion_titre", langue)} sousTitre={t("connexion_sous_titre", langue)} enTete={
+      <View style={{ alignItems: "center", marginBottom: 14 }}>
+        <Image
+          source={require("../../assets/logo-mark.png")}
+          style={{ width: 72, height: 72 }}
+          resizeMode="contain"
+        />
+      </View>
+    }>
       {etape === "email" ? (
         <>
           <ChampAuth

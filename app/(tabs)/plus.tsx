@@ -134,7 +134,7 @@ export default function Plus() {
 
           <View style={{ gap: 10 }}>
             {OUTILS_IA.map((o, i) => (
-              <Apparition key={o.route} delai={i * 90}>
+              <Apparition key={o.route} delai={i * 70} fondu={false} depuis={22}>
                 <PressableAnime
                   onPress={() =>
                     ouvrirOutilIA(o.route as any, o.acces, langue)
@@ -212,6 +212,7 @@ export default function Plus() {
           <Apparition
             key={section.cle}
             delai={180 + si * 70}
+            fondu={false}
             style={{ marginBottom: 18 }}
           >
             <Text

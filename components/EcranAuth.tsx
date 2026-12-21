@@ -9,8 +9,8 @@ import { fondPremium } from "@/lib/theme/fonds";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function EcranAuth({
-  titre, sousTitre, children, retour = true, pied,
-}: { titre: string; sousTitre?: string; children: ReactNode; retour?: boolean; pied?: ReactNode }) {
+  titre, sousTitre, children, retour = true, pied,enTete
+}: { titre: string; sousTitre?: string; children: ReactNode; retour?: boolean; pied?: ReactNode; enTete?: ReactNode }) {
   const { isDark, colors } = useTheme();
   const flottement = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -26,25 +26,25 @@ export function EcranAuth({
     <View style={{ flex: 1, backgroundColor: "#0B3D33" }}>
       <ImageBackground source={fondPremium("welcome", isDark)} resizeMode="cover" style={StyleSheet.absoluteFill} />
       <LinearGradient
-        colors={isDark ? ["rgba(8,24,20,0.35)", "rgba(8,24,20,0.85)"] : ["rgba(11,61,51,0.25)", "rgba(11,61,51,0.7)"]}
+        colors={isDark ? ["rgba(8,24,20,0.35)", "rgba(8,24,20,0.85)"] : [colors.background, colors.surface]}
         style={StyleSheet.absoluteFill}
       />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={styles.contenu} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {retour && (
-            <Pressable onPress={() => router.back()} hitSlop={12} style={styles.retour}>
-              <Feather name="arrow-left" size={20} color="#fff" />
+            <Pressable onPress={() => router.back()} hitSlop={12} style={[styles.retour, { backgroundColor: isDark ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.16)" }]}>
+              <Feather name="arrow-left" size={20} color={isDark ? "#fff" : "#000"} />
             </Pressable>
           )}
           <Apparition>
-            <Animated.View style={[styles.tuile, { transform: [{ translateY: flottement.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]}>
-              <Image source={require("../assets/logo-mark.png")} style={{ width: 52, height: 52 }} resizeMode="contain" />
-            </Animated.View>
-            <Text style={styles.titre}>{titre}</Text>
-            {sousTitre ? <Text style={styles.sousTitre}>{sousTitre}</Text> : null}
+            {
+              enTete
+            }
+            <Text style={[styles.titre, { color: isDark ? "#fff" : "#000" }]}>{titre}</Text>
+            {sousTitre ? <Text style={[styles.sousTitre, { color: isDark ? "#fff" : "#000" }]}>{sousTitre}</Text> : null}
           </Apparition>
           <Apparition delai={120}>
-            <View style={[styles.carte, { backgroundColor: isDark ? "rgba(18,28,25,0.82)" : "rgba(255,255,255,0.94)", borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.7)" }]}>
+            <View style={[styles.carte]}>
               {children}
             </View>
           </Apparition>
@@ -58,13 +58,14 @@ export function EcranAuth({
 export function ChampAuth({
   icone, valeur, onChange, placeholder, ...reste
 }: { icone: keyof typeof Feather.glyphMap; valeur: string; onChange: (v: string) => void; placeholder?: string } & Omit<React.ComponentProps<typeof RNTextInput>, "value" | "onChange" | "onChangeText" | "placeholder">) {
-  const { colors } = useTheme();
+  const { isDark, colors } = useTheme();
   const focus = useRef(new Animated.Value(0)).current;
   const vers = (v: number) => Animated.timing(focus, { toValue: v, duration: 160, useNativeDriver: false }).start();
+
   return (
     <Animated.View
       style={[styles.champ, {
-        backgroundColor: colors.background,
+        backgroundColor: isDark ? "rgba(18,28,25,0.82)" : "rgba(255,255,255,0.94)",
         borderColor: focus.interpolate({ inputRange: [0, 1], outputRange: [colors.border, colors.accent] }),
       }]}
     >
@@ -86,13 +87,13 @@ export function ChampAuth({
 export function ChampTelephone({
   indicatif, onIndicatif, valeur, onChange, placeholder,
 }: { indicatif: string; onIndicatif: () => void; valeur: string; onChange: (v: string) => void; placeholder?: string }) {
-  const { colors } = useTheme();
+  const { isDark, colors } = useTheme();
   const focus = useRef(new Animated.Value(0)).current;
   const vers = (v: number) => Animated.timing(focus, { toValue: v, duration: 160, useNativeDriver: false }).start();
   return (
     <Animated.View
       style={[styles.champ, {
-        backgroundColor: colors.background,
+        backgroundColor: isDark ? "rgba(18,28,25,0.82)" : "rgba(255,255,255,0.94)",
         borderColor: focus.interpolate({ inputRange: [0, 1], outputRange: [colors.border, colors.accent] }),
         paddingHorizontal: 0,
         gap: 0,
@@ -120,7 +121,7 @@ export function ChampTelephone({
 export function SegmentChoix<T extends string>({
   options, valeur, onChange,
 }: { options: { valeur: T; label: string }[]; valeur: T; onChange: (v: T) => void }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [largeur, setLargeur] = useState(0);
   const index = Math.max(0, options.findIndex((o) => o.valeur === valeur));
   const pos = useRef(new Animated.Value(index)).current;
@@ -131,7 +132,7 @@ export function SegmentChoix<T extends string>({
   return (
     <View
       onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}
-      style={{ flexDirection: "row", padding: 4, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.background, marginBottom: 14 }}
+      style={{ flexDirection: "row", padding: 4, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, backgroundColor: isDark ? "rgba(18,28,25,0.82)" : "rgba(255,255,255,0.94)", marginBottom: 14 }}
     >
       {segment > 0 && (
         <Animated.View
@@ -185,12 +186,12 @@ export function ChampCode({ valeur, onChange, longueur = 6 }: { valeur: string; 
 }
 
 const styles = StyleSheet.create({
-  contenu: { flexGrow: 1, justifyContent: "center", padding: 22, paddingTop: 70, paddingBottom: 40 },
-  retour: { position: "absolute", top: 50, left: 4, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center", zIndex: 5 },
+  contenu: { flexGrow: 1, justifyContent: "center", padding: 20, paddingTop: 70, paddingBottom: 40 },
+  retour: { position: "absolute", top: 50, left: 15, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center", zIndex: 5 },
   tuile: { width: 84, height: 84, borderRadius: 26, backgroundColor: "#fff", alignSelf: "center", alignItems: "center", justifyContent: "center", marginBottom: 18, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
-  titre: { color: "#fff", fontSize: 27, fontWeight: "800", letterSpacing: -0.5, textAlign: "center" },
+  titre: { color: "#fff", fontSize: 25, fontWeight: "800", letterSpacing: -0.5, textAlign: "center" },
   sousTitre: { color: "rgba(255,255,255,0.8)", fontSize: 14, lineHeight: 20, textAlign: "center", marginTop: 8, marginBottom: 22, paddingHorizontal: 6 },
-  carte: { borderRadius: 28, padding: 20, borderWidth: 1 },
+  carte: { marginTop: 20 },
   champ: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1.5, borderRadius: 16, paddingHorizontal: 14, marginBottom: 14 },
   codeLigne: { flexDirection: "row", justifyContent: "center", gap: 8, marginBottom: 18 },
   codeCase: { width: 42, height: 54, borderRadius: 14, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },

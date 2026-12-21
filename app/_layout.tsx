@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { purgerHistoriqueLocal } from "@/lib/maintenance/purgeLocale";
 import { View, StyleSheet, InteractionManager } from "react-native";
 import { Stack, router } from "expo-router";
 import * as Notifications from "expo-notifications";
@@ -42,6 +43,7 @@ function AppContent() {
 
           await rafraichirPlan().catch(() => {});
           synchroniserSiNecessaire().catch(() => {});
+          purgerHistoriqueLocal().catch(() => {});
 
           enregistrerTokenPush().catch(() => {});
         }, 0);

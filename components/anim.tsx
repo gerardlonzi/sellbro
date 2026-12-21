@@ -15,12 +15,16 @@ export function Apparition({
   delai = 0,
   duree = 460,
   depuis = 16,
+  fondu = true,
   style,
 }: {
   children: ReactNode;
   delai?: number;
   duree?: number;
   depuis?: number;
+  /** false : pas de fondu (opacité). À utiliser pour les cartes avec ombre : sur Android, l'ombre d'un élément en fondu
+   *  apparaît comme un carré avant le contenu. On glisse alors doucement (montée + léger zoom) sans toucher à l'opacité. */
+  fondu?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const progression = useRef(new Animated.Value(0)).current;
@@ -38,8 +42,11 @@ export function Apparition({
       style={[
         style,
         {
-          opacity: progression,
-          transform: [{ translateY: progression.interpolate({ inputRange: [0, 1], outputRange: [depuis, 0] }) }],
+          ...(fondu ? { opacity: progression } : null),
+          transform: [
+            { translateY: progression.interpolate({ inputRange: [0, 1], outputRange: [depuis, 0] }) },
+            ...(fondu ? [] : [{ scale: progression.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }]),
+          ],
         },
       ]}
     >

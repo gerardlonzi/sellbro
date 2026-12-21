@@ -1,3 +1,5 @@
+import { BlocDetail } from "@/components/BlocDetail";
+import type { ChampsDetail } from "@/lib/produits/detail";
 import { BarreFixe } from "@/components/BarreFixe";
 import { useState,useEffect,useRef } from "react";
 import { View, Pressable, ScrollView, StyleSheet, Image, KeyboardAvoidingView, Platform, Modal, Alert } from "react-native";
@@ -74,6 +76,7 @@ export default function NouveauProduit() {
   const [categorie, setCategorie] = useState("");
   const [prixVente, setPrixVente] = useState("");
   const [prixAchat, setPrixAchat] = useState("");
+  const [detail, setDetail] = useState<ChampsDetail | null>(null);
   const [quantite, setQuantite] = useState("");
   const [seuilAlerte, setSeuilAlerte] = useState("5");
   const [champsActifs, setChampsActifs] = useState<string[]>([]);
@@ -213,6 +216,13 @@ async function prendrePhoto() {
       if (champsActifs.includes("couleur") && couleurChoisie) champsSupplementaires.couleur = couleurChoisie;
       if (champsActifs.includes("poids") && poidsValeur) champsSupplementaires.poids = `${poidsValeur} ${poidsUnite}`;
 
+      if (detail && Number(detail.unites_par_lot) >= 2) {
+        champsSupplementaires.unites_par_lot = String(Number(detail.unites_par_lot));
+        if (detail.unite_gros) champsSupplementaires.unite_gros = detail.unite_gros;
+        if (detail.unite_detail) champsSupplementaires.unite_detail = detail.unite_detail;
+        if (detail.prix_detail) champsSupplementaires.prix_detail = detail.prix_detail;
+      }
+
       if (champsActifs.includes("image") && images.length > 0) {
         champsSupplementaires.images = JSON.stringify(images);
       }
@@ -307,6 +317,8 @@ async function prendrePhoto() {
         <ChampTexte label={t("produit_prix_vente", langue)} valeur={prixVente} onChange={setPrixVente} placeholder="500" numerique style={{ flex: 1 }} />
         <ChampTexte label={t("produit_prix_achat", langue)} valeur={prixAchat} onChange={setPrixAchat} placeholder="350" numerique style={{ flex: 1 }} />
       </View>
+
+      <BlocDetail valeur={detail} onChange={setDetail} prixVente={Number(prixVente) || 0} prixAchat={Number(prixAchat) || 0} />
 
       <View style={styles.ligneDeuxChamps}>
         <ChampTexte label={t("produit_quantite", langue)} valeur={quantite} onChange={setQuantite} placeholder="50" numerique style={{ flex: 1 }} />
