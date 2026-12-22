@@ -26,6 +26,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { synchroniserSiNecessaire } from "@/lib/database/sync";
 import { rafraichirPlan, reinitialiserPlan } from "@/lib/plan/planStore";
 import { effacerCacheEssai } from "@/lib/trial/deviceTrial";
+import { verifierAppareilMobile } from "@/lib/auth/appareils";
 
 SplashScreen.preventAutoHideAsync().catch(() => {
 });
@@ -46,6 +47,7 @@ function AppContent() {
           purgerHistoriqueLocal().catch(() => {});
 
           enregistrerTokenPush().catch(() => {});
+          verifierAppareilMobile().then((r) => { if (!r.ok) router.replace("/appareils-limite" as any); }).catch(() => {});
         }, 0);
       } else if (evenement === "SIGNED_OUT") {
 
