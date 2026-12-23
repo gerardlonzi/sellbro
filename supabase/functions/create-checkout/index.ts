@@ -1,21 +1,10 @@
-// Edge Function : crée une session de paiement HÉBERGÉE chez le premier
-// agrégateur disponible (table `payment_providers`, pilotée depuis la base).
-//
-// - L'app n'envoie que { country, plan_id } : le PRIX vient de la table `plans`
-//   (converti avec les taux de app_config, comme dans l'app) — jamais du client.
-// - Si un agrégateur échoue ou est désactivé, on essaie automatiquement le suivant.
-// - Réponse : { transaction_id, checkout_url, plan_id, amount, currency, provider }
-//   En cas d'erreur : { error, code } — `code` est traduit côté app (FR/EN).
-//
-// Déploiement : supabase functions deploy create-checkout
-// Secrets : SASPAY_SECRET_KEY (et/ou FLUTTERWAVE_SECRET_KEY…) — jamais côté client.
+
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { CORS, DEVISE_PAR_PAYS, json } from "../_shared/pays.ts";
 import { prixPourDevise } from "../_shared/prix.ts";
 import { candidatsPaiement } from "../_shared/providers/index.ts";
 
-// SasPay / Flutterwave exigent du https:// : cette fonction sert de pont vers le
-// deep link cikap://premium/retour (ce n'est PAS une preuve de paiement).
 const RETURN_URL = `${Deno.env.get("SUPABASE_URL")}/functions/v1/checkout-retour`;
 
 const fail = (code: string, status: number, detail?: string) => json({ error: detail ?? code, code }, status);
@@ -36,9 +25,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const country: string = typeof body?.country === "string" ? body.country.toUpperCase() : "";
-    // Devise : table intégrée pour les pays connus, sinon la devise envoyée par
-    // l'app (pays ajoutés par vous, ex. FR/EUR). L'éligibilité réelle se décide
-    // ensuite en base : `payment_providers.pays/devises` + taux dans app_config.
+
     const deviseDemandee: string = typeof body?.currency === "string" ? body.currency.toUpperCase() : "";
     const devise = DEVISE_PAR_PAYS[country] ?? (/^[A-Z]{3}$/.test(deviseDemandee) ? deviseDemandee : "");
     if (!country || !devise) return fail("pays_non_supporte", 400);
@@ -46,9 +33,8 @@ Deno.serve(async (req) => {
 
     const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    // Prix, profil et fournisseurs disponibles : requêtes indépendantes en parallèle.
     const [prix, { data: profil }, candidats] = await Promise.all([
-      prixPourDevise(admin, planId, devise),
+      prixPourDevise(admin, planId, devise, country),
       admin.from("profiles").select("nom_boutique, telephone").eq("id", user.id).maybeSingle(),
       candidatsPaiement(admin, country, devise),
     ]);
@@ -59,7 +45,6 @@ Deno.serve(async (req) => {
     const nom = profil?.nom_boutique || user.user_metadata?.nom_complet || user.email?.split("@")[0] || "Client Cikap";
     const description = planId === "starter" ? "Abonnement Cikap Starter" : "Abonnement Cikap Premium";
 
-    // Trace locale PENDING avant tout appel externe.
     const { data: tx, error: errInsert } = await admin
       .from("payment_transactions")
       .insert({
@@ -79,7 +64,6 @@ Deno.serve(async (req) => {
       return fail("transaction_impossible", 500);
     }
 
-    // Basculement : on essaie chaque fournisseur actif dans l'ordre de priorité.
     const erreurs: string[] = [];
     for (const { fournisseur, cle } of candidats) {
       try {

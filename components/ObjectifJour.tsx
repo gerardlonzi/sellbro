@@ -12,16 +12,11 @@ import { obtenirUserId } from "@/lib/auth/userCache";
 
 const CLE_PREFIXE = "objectif_journalier_";
 
-// Objectif de chiffre d'affaires du jour, propre à chaque compte : la clé de
-// stockage porte l'id de l'utilisateur pour qu'un objectif ne fuite pas d'un
-// compte à l'autre sur un appareil partagé.
 async function cleObjectif(): Promise<string> {
   const userId = await obtenirUserId();
   return `${CLE_PREFIXE}${userId ?? "anonyme"}`;
 }
 
-// Barre de progression de l'objectif du jour sur l'accueil. Un appui ouvre la
-// saisie de l'objectif ; l'objectif est mémorisé par compte.
 export function ObjectifJour({ ca }: { ca: number }) {
   const { colors } = useTheme();
   const { langue } = useLangue();
@@ -49,7 +44,6 @@ export function ObjectifJour({ ca }: { ca: number }) {
     setModalOuvert(false);
   }
 
-  // Sans objectif défini : une carte d'invitation discrète, pas un bloc vide.
   if (objectif == null) {
     return (
       <Pressable
@@ -95,7 +89,7 @@ export function ObjectifJour({ ca }: { ca: number }) {
   function modal() {
     return (
       <Modal visible={modalOuvert} transparent animationType="fade">
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <Pressable style={styles.fondModal} onPress={() => setModalOuvert(false)}>
             <Pressable style={[styles.carteModal, { backgroundColor: colors.surface }]} onPress={() => {}}>
               <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "600" }}>{t("objectif_titre", langue)}</Text>

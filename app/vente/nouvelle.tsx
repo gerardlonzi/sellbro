@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { View, Pressable, ScrollView, StyleSheet, Modal, Linking, KeyboardAvoidingView, Platform } from "react-native";
 import { Text, TextInput } from "@/components/Texte";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { ouvrirOutilIA } from "@/lib/ia/ouvrirOutilIA";
 import { IconeIA } from "@/components/IconeIA";
 import { useAccesIA } from "@/lib/ia/useAccesIA";
@@ -23,7 +23,11 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { peutEcrire } from "@/lib/trial/gate";
 import { afficherPaywall } from "@/lib/trial/paywall";
 import { formaterDateSeule } from "@/lib/formatDate";
-import { genererRecuPdf } from "@/lib/export/genererPdf";
+import { genererRecuPdf, obtenirInfosBoutique } from "@/lib/export/genererPdf";
+import { envoyerSurWhatsapp, texteRecu } from "@/lib/whatsapp/envoyer";
+import { lireDetail, disponibleDetail, type InfoDetail } from "@/lib/produits/detail";
+import { MenuContextuel } from "@/components/MenuContextuel";
+import { ApercuRecu } from "@/components/ApercuRecu";
 import { versionDonnees } from "@/lib/dataVersion";
 import { usePays } from "@/lib/pays/PaysProvider";
 import { validerTelephone } from "@/lib/pays/validation";
@@ -32,11 +36,12 @@ import { useCurrency } from "@/lib/currency/CurrencyProvider";
 type ModeAffichageSelecteur = "grille" | "liste";
 const CLE_MODE_SELECTEUR = "vente_mode_affichage";
 
-type Produit = { id: string; nom: string; prixVente: number; quantiteStock: number; imageUri: string | null };
-type LigneVente = { produitId: string | null; nom: string; quantite: number; prixUnitaire: number; imageUri: string | null };
+type Produit = { id: string; nom: string; prixVente: number; quantiteStock: number; imageUri: string | null; detail?: InfoDetail | null };
+type LigneVente = { produitId: string | null; nom: string; quantite: number; prixUnitaire: number; imageUri: string | null; detail?: InfoDetail | null; unite?: "lot" | "detail"; prixLot?: number };
 type Client = { nom: string; telephone: string | null };
 
 export default function NouvelleVente() {
+  const { produits: produitsPreselection } = useLocalSearchParams<{ produits?: string }>();
   const { accesScan, accesVocal } = useAccesIA();
   const { colors } = useTheme();
   const { langue } = useLangue();
@@ -80,6 +85,9 @@ export default function NouvelleVente() {
   const [modalRecuOuvert, setModalRecuOuvert] = useState(false);
   const [recuNom, setRecuNom] = useState("");
   const [recuTelephone, setRecuTelephone] = useState("");
+  const [apercuRecu, setApercuRecu] = useState(false);
+  const [nomBoutique, setNomBoutique] = useState<string | null>(null);
+  useEffect(() => { obtenirInfosBoutique().then((i) => setNomBoutique(i.nom)).catch(() => {}); }, []);
   const [recuPanier, setRecuPanier] = useState<{ nom: string; quantite: number; prixUnitaire: number }[]>([]);
   const [recuTotal, setRecuTotal] = useState(0);
   const [permissionCamera, demanderPermissionCamera] = useCameraPermissions();
@@ -94,6 +102,19 @@ export default function NouvelleVente() {
 
   const versionProduits = useRef<number | null>(null);
 
+  // Produits cochés dans le Stock → « Créer une vente » : ils arrivent directement dans le panier.
+  useEffect(() => {
+    if (!produitsPreselection) return;
+    (async () => {
+      const ids = String(produitsPreselection).split(",").filter(Boolean);
+      const userId = await obtenirUserId();
+      if (!userId || ids.length === 0) return;
+      const res = (await database.get("produits").query(Q.where("user_id", userId), Q.where("id", Q.oneOf(ids))).fetch()) as any[];
+      setPanier(res.map((p) => ({ produitId: p.id, nom: p.nom, quantite: 1, prixUnitaire: p.prixVente, prixLot: p.prixVente, unite: "lot" as const, imageUri: imageDeProduit(p), detail: lireDetail(p.champsSupplementaires, p.prixVente) })));
+      setProduits(res.map((p) => ({ id: p.id, nom: p.nom, prixVente: p.prixVente, quantiteStock: p.quantiteStock, imageUri: imageDeProduit(p), detail: lireDetail(p.champsSupplementaires, p.prixVente) })));
+    })().catch(() => {});
+  }, [produitsPreselection]);
+
   async function ouvrirSelecteurProduit() {
     setSelectionProduits(new Set());
     setRechercheProduit("");
@@ -105,7 +126,7 @@ export default function NouvelleVente() {
     const userId = await obtenirUserId();
     if (!userId) return;
     const resultats = await database.get("produits").query(Q.where("user_id", userId)).fetch();
-    setProduits((resultats as any[]).map((p) => ({ id: p.id, nom: p.nom, prixVente: p.prixVente, quantiteStock: p.quantiteStock, imageUri: imageDeProduit(p) })));
+    setProduits((resultats as any[]).map((p) => ({ id: p.id, nom: p.nom, prixVente: p.prixVente, quantiteStock: p.quantiteStock, imageUri: imageDeProduit(p), detail: lireDetail(p.champsSupplementaires, p.prixVente) })));
   }
 
   function ajouterAuPanier(p: Produit) {
@@ -114,7 +135,7 @@ export default function NouvelleVente() {
       if (existant) {
         return actuel.map((l) => (l.produitId === p.id ? { ...l, quantite: l.quantite + 1 } : l));
       }
-      return [...actuel, { produitId: p.id, nom: p.nom, quantite: 1, prixUnitaire: p.prixVente, imageUri: p.imageUri }];
+      return [...actuel, { produitId: p.id, nom: p.nom, quantite: 1, prixUnitaire: p.prixVente, prixLot: p.prixVente, unite: "lot", imageUri: p.imageUri, detail: p.detail ?? null }];
     });
   }
 
@@ -140,7 +161,7 @@ export default function NouvelleVente() {
     setCatalogue((resultats as any[]).map((p) => ({
       id: p.id, nom: p.nom, prixVente: p.prixVente, quantiteStock: p.quantiteStock,
       reference: p.champsSupplementaires?.reference ?? null,
-      imageUri: imageDeProduit(p),
+      imageUri: imageDeProduit(p), detail: lireDetail(p.champsSupplementaires, p.prixVente),
     })));
     setScannerOuvert(true);
   }
@@ -170,6 +191,10 @@ export default function NouvelleVente() {
     setVerrouilleScan(false);
   }
 
+  function changerUnite(index: number, unite: "lot" | "detail") {
+    setPanier((actuel) => actuel.map((l, i) => i !== index || !l.detail ? l : { ...l, unite, quantite: 1, prixUnitaire: unite === "detail" ? l.detail.prixDetail : (l.prixLot ?? l.prixUnitaire) }));
+  }
+
   function modifierQuantite(index: number, delta: number) {
     const ligne = panier[index];
     if (delta < 0 && ligne.quantite <= 1) {
@@ -178,7 +203,8 @@ export default function NouvelleVente() {
     }
     if (delta > 0 && ligne.produitId) {
       const produit = produits.find((p) => p.id === ligne.produitId);
-      if (produit && ligne.quantite >= produit.quantiteStock) {
+      const dispo = produit ? (ligne.unite === "detail" && ligne.detail ? disponibleDetail(ligne.detail, produit.quantiteStock) : produit.quantiteStock) : Infinity;
+      if (produit && ligne.quantite >= dispo) {
         showToast(t("vente_rupture_stock", langue), "error");
         return;
       }
@@ -234,6 +260,41 @@ export default function NouvelleVente() {
   }
 
   const total = panier.reduce((s, l) => s + l.quantite * l.prixUnitaire, 0);
+  const [tvaActive, setTvaActive] = useState(false);
+  const TAUX_TVA = 19.25;
+  const montantTva = tvaActive ? Math.round((total * TAUX_TVA) / 100) : 0;
+  const totalTTC = total + montantTva;
+
+  // Vente à perte : prix de vente inférieur au prix d'achat → avertissement en rouge (la vente reste possible).
+  const [prixAchats, setPrixAchats] = useState<Record<string, number>>({});
+  const idsPanier = panier.map((l) => l.produitId).filter(Boolean).join(",");
+  useEffect(() => {
+    const ids = idsPanier.split(",").filter(Boolean);
+    if (ids.length === 0) return;
+    database.get("produits").query(Q.where("id", Q.oneOf(ids))).fetch().then((res) => {
+      const m: Record<string, number> = {};
+      for (const p of res as any[]) if (p.prixAchat != null && p.prixAchat > 0) m[p.id] = p.prixAchat;
+      setPrixAchats(m);
+    }).catch(() => {});
+  }, [idsPanier]);
+  const pertes = panier.filter((l) => l.produitId && prixAchats[l.produitId] != null && l.prixUnitaire < prixAchats[l.produitId]);
+  const perteTotale = pertes.reduce((somme, l) => somme + l.quantite * (prixAchats[l.produitId as string] - l.prixUnitaire), 0);
+
+  // ── Ventes en attente : le client revient, on reprend là où on s'est arrêté ──
+  const [enAttente, setEnAttente] = useState<{ id: string; panier: LigneVente[]; client: string; telephone: string; date: number }[]>([]);
+  useEffect(() => { AsyncStorage.getItem("ventes_en_attente").then((v) => { if (v) setEnAttente(JSON.parse(v)); }).catch(() => {}); }, []);
+  async function memoriserAttente(liste: typeof enAttente) { setEnAttente(liste); await AsyncStorage.setItem("ventes_en_attente", JSON.stringify(liste)).catch(() => {}); }
+  async function mettreEnAttente() {
+    if (panier.length === 0) { showToast(t("vente_panier_vide", langue), "error"); return; }
+    await memoriserAttente([{ id: String(Date.now()), panier, client, telephone: clientTelephone, date: Date.now() }, ...enAttente]);
+    showToast(langue === "fr" ? "Vente mise en attente" : "Sale put on hold", "success");
+    setPanier([]); setClient(""); setClientTelephone("");
+  }
+  async function reprendreAttente(id: string) {
+    const v = enAttente.find((x) => x.id === id); if (!v) return;
+    setPanier(v.panier); setClient(v.client); setClientTelephone(v.telephone);
+    await memoriserAttente(enAttente.filter((x) => x.id !== id));
+  }
 
   async function sauvegarder(genererFacture = false) {
     if (chargement) return;
@@ -268,6 +329,7 @@ export default function NouvelleVente() {
     const { venteIds } = await creerVente({
       userId,
       lignes: panier,
+      tauxTva: tvaActive ? TAUX_TVA : null,
       clientNom: client,
       clientTelephone: clientTelephone.trim() ? `${pays.indicatif}${clientTelephone.replace(/\s/g, "")}` : null,
       modePaiement,
@@ -283,8 +345,8 @@ export default function NouvelleVente() {
     }
 
     setChargement(false);
-    setRecuPanier(panier.map((l) => ({ nom: l.nom, quantite: l.quantite, prixUnitaire: l.prixUnitaire })));
-    setRecuTotal(total);
+    setRecuPanier(panier.map((l) => ({ nom: l.unite === "detail" && l.detail?.uniteDetail ? `${l.nom} (${l.detail.uniteDetail})` : l.nom, quantite: l.quantite, prixUnitaire: l.prixUnitaire })));
+    setRecuTotal(totalTTC);
     setRecuNom(client.trim());
     setRecuTelephone(clientTelephone.trim());
     setModalRecuOuvert(true);
@@ -297,17 +359,18 @@ export default function NouvelleVente() {
       return;
     }
     const telephoneComplet = `${pays.indicatif}${recuTelephone.replace(/\s/g, "")}`;
-    await genererRecuPdf(recuNom.trim() || null, telephoneComplet, recuPanier, recuTotal, langue);
-    const numero = telephoneComplet.replace(/[^0-9]/g, "");
-    await Linking.openURL(`https://wa.me/${numero}?text=${encodeURIComponent(t("recu_whatsapp_message", langue))}`).catch(() => {});
+    const pdf = await genererRecuPdf(recuNom.trim() || null, telephoneComplet, recuPanier, recuTotal, langue, false).catch(() => undefined);
+    const message = texteRecu({ boutique: nomBoutique, client: recuNom.trim() || null, lignes: recuPanier, total: recuTotal });
+    const ouvert = await envoyerSurWhatsapp({ telephone: telephoneComplet, message, pdfUri: pdf ?? null });
+    if (!ouvert) showToast(t("recu_whatsapp_indisponible" as any, langue) as string, "error");
     setModalRecuOuvert(false);
     router.back();
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        {/* En-tête : retour/titre à gauche, actions rapides produit et code-barres à droite. */}
+
         <View style={styles.entete}>
           <Pressable onPress={() => router.back()} hitSlop={10} style={styles.boutonRetour} accessibilityLabel="Retour">
             <Feather name="arrow-left" size={21} color={colors.textPrimary} />
@@ -324,6 +387,19 @@ export default function NouvelleVente() {
             </Pressable>
           </View>
         </View>
+
+        {enAttente.length > 0 && (
+          <View style={{ marginBottom: 14 }}>
+            <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: "700", marginBottom: 6 }}>{langue === "fr" ? `EN ATTENTE (${enAttente.length})` : `ON HOLD (${enAttente.length})`}</Text>
+            {enAttente.map((v) => (
+              <Pressable key={v.id} onPress={() => reprendreAttente(v.id)} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, marginBottom: 6 }}>
+                <Feather name="pause-circle" size={18} color={colors.accent} />
+                <Text numberOfLines={1} style={{ flex: 1, color: colors.textPrimary, fontSize: 13.5, fontWeight: "600" }}>{v.client || (langue === "fr" ? "Sans nom" : "No name")} · {v.panier.length} {langue === "fr" ? "article(s)" : "item(s)"}</Text>
+                <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "700" }}>{langue === "fr" ? "Reprendre" : "Resume"}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
 
         {panier.length === 0 && (
   <View style={styles.etatVidePanier}>
@@ -366,6 +442,19 @@ export default function NouvelleVente() {
               </View>
               <Text style={{ color: colors.accent, fontSize: 15, fontWeight: "700" }}>{formater(ligne.quantite * ligne.prixUnitaire)}</Text>
             </View>
+            {ligne.detail && (
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+                {(["lot", "detail"] as const).map((u) => {
+                  const actif = (ligne.unite ?? "lot") === u;
+                  const nomU = u === "lot" ? (ligne.detail!.uniteGros || (langue === "fr" ? "Lot" : "Pack")) : (ligne.detail!.uniteDetail || (langue === "fr" ? "Unité" : "Unit"));
+                  return (
+                    <Pressable key={u} onPress={() => changerUnite(i, u)} style={{ flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: "center", borderWidth: 1.5, borderColor: actif ? colors.accent : colors.border, backgroundColor: actif ? colors.accentBg : "transparent" }}>
+                      <Text style={{ color: actif ? colors.accent : colors.textSecondary, fontWeight: "700", fontSize: 13, textTransform: "capitalize" }}>{nomU}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
             <View style={[styles.stepper, { backgroundColor: colors.background }]}>
               <Pressable onPress={() => modifierQuantite(i, -1)} style={[styles.boutonStepper, { borderColor: colors.border }]}>
                 <Feather name="minus" size={18} color={colors.textPrimary} />
@@ -385,7 +474,6 @@ export default function NouvelleVente() {
           </View>
         ))}
 
-        {/* Les outils IA restent dans le formulaire, et non dans l'en-tête. */}
         <View style={styles.rangeeOutils}>
           <Pressable onPress={() => ouvrirOutilIA("/vente/vocal", accesVocal, langue)} style={[styles.tuileOutil, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <IconeIA type="vocal" taille={20} couleur={colors.textPrimary} />
@@ -652,7 +740,7 @@ export default function NouvelleVente() {
         </Modal>
 
         <Modal visible={modalRecuOuvert} transparent animationType="fade" onRequestClose={() => { setModalRecuOuvert(false); router.back(); }}>
-          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+          <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
             <View style={styles.fondModalCentre}>
               <View style={[styles.carteModalCentre, { backgroundColor: colors.surface }]}>
                 <View style={[styles.iconeModalCentre, { backgroundColor: colors.successBg }]}>
@@ -675,7 +763,11 @@ export default function NouvelleVente() {
                   keyboardType="phone-pad"
                   style={[styles.inputModal, { borderColor: colors.border, color: colors.textPrimary }]}
                 />
-                <View style={{ flexDirection: "row", gap: 10, marginTop: 16, alignSelf: "stretch" }}>
+                <Pressable onPress={() => setApercuRecu(true)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 12, paddingVertical: 8 }}>
+                  <Feather name="eye" size={15} color={colors.accent} />
+                  <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "600" }}>{t("recu_voir" as any, langue) as string}</Text>
+                </Pressable>
+                <View style={{ flexDirection: "row", gap: 10, marginTop: 8, alignSelf: "stretch" }}>
                   <Pressable onPress={() => { setModalRecuOuvert(false); router.back(); }} style={[styles.boutonModal, { borderColor: colors.border, borderWidth: 1 }]}>
                     <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: "500" }}>{t("rappel_essai_plus_tard", langue)}</Text>
                   </Pressable>
@@ -688,24 +780,43 @@ export default function NouvelleVente() {
             </View>
           </KeyboardAvoidingView>
         </Modal>
+        <ApercuRecu visible={apercuRecu} onFermer={() => setApercuRecu(false)} boutique={nomBoutique} client={recuNom.trim() || null} telephone={recuTelephone.trim() ? `${pays.indicatif}${recuTelephone.replace(/\s/g, "")}` : null} lignes={recuPanier} total={recuTotal} />
       </ScrollView>
 
       <BarreFixe style={{ padding: 14, paddingBottom: 22, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background }}>
+        {pertes.length > 0 && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, padding: 10, borderRadius: 10, backgroundColor: colors.dangerBg, marginBottom: 10 }}>
+            <Feather name="alert-triangle" size={16} color={colors.danger} />
+            <Text style={{ flex: 1, color: colors.danger, fontSize: 12.5, fontWeight: "700" }}>
+              {langue === "fr" ? `Vente à perte : −${formater(perteTotale)} (${pertes.map((l) => l.nom).join(", ")} sous le prix d'achat)` : `Selling at a loss: −${formater(perteTotale)} (${pertes.map((l) => l.nom).join(", ")} below cost)`}
+            </Text>
+          </View>
+        )}
         {panier.length > 0 && (
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
             <Text style={{ color: colors.textSecondary, fontSize: 13 }}>{t("vente_total", langue)}</Text>
-            <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: "800" }}>{formater(total)}</Text>
+            <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: "800" }}>{formater(totalTTC)}</Text>
           </View>
+        )}
+        {panier.length > 0 && (
+          <Pressable onPress={() => setTvaActive((v) => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
+            <Feather name={tvaActive ? "check-square" : "square"} size={18} color={tvaActive ? colors.accent : colors.textMuted} />
+            <Text style={{ color: colors.textSecondary, fontSize: 13, flex: 1 }}>{langue === "fr" ? `Ajouter la TVA (${TAUX_TVA} %)` : `Add VAT (${TAUX_TVA}%)`}</Text>
+            {tvaActive && <Text style={{ color: colors.textMuted, fontSize: 12 }}>{formater(total)} + {formater(montantTva)}</Text>}
+          </Pressable>
         )}
         <View style={{ flexDirection: "row", gap: 10 }}>
           <Pressable onPress={() => sauvegarder(false)} disabled={chargement} style={[styles.boutonSauver, { backgroundColor: colors.accent, flex: 1, marginTop: 0, opacity: chargement ? 0.6 : 1 }]}>
             <Feather name="check" size={16} color="#fff" />
             <Text style={{ color: "#fff", fontSize: 14, fontWeight: "600" }}>{chargement ? "..." : t("vente_enregistrer", langue)}</Text>
           </Pressable>
-          <Pressable onPress={() => sauvegarder(true)} disabled={chargement} style={[styles.boutonSauver, { backgroundColor: colors.proFill, flex: 1, marginTop: 0, opacity: chargement ? 0.6 : 1 }]}>
-            <Feather name="file-text" size={16} color="#fff" />
-            <Text style={{ color: "#fff", fontSize: 14, fontWeight: "600" }}>{chargement ? "..." : t("vente_generer_facture", langue)}</Text>
-          </Pressable>
+          <MenuContextuel
+            grand
+            actions={[
+              { label: t("vente_generer_facture", langue) as string, icone: "file-text", onPress: () => sauvegarder(true) },
+              { label: langue === "fr" ? "Mettre en attente" : "Hold this sale", icone: "pause-circle", onPress: mettreEnAttente },
+            ]}
+          />
         </View>
       </BarreFixe>
     </KeyboardAvoidingView>
@@ -769,7 +880,7 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
     marginBottom: 10,
   },
-  
+
   iconeEtatVide: {
     width: 76,
     height: 76,

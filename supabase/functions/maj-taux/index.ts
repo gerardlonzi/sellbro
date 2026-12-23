@@ -1,9 +1,5 @@
-// Edge Function : actualise les taux de change depuis l'API (open.er-api.com).
-// Appelable par l'app (utilisateur connecté : au plus 1 appel d'API par heure,
-// géré dans _shared/taux.ts), par un cron, ou à la main avec {"forcer":true}
-// (réservé à la clé service_role).
-//
-// Déploiement : supabase functions deploy maj-taux
+
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { CORS, json } from "../_shared/pays.ts";
 import { obtenirTaux } from "../_shared/taux.ts";

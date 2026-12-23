@@ -2,23 +2,21 @@ import { database } from "@/lib/database";
 import { enregistrerMouvementStock } from "@/lib/stock/mouvements";
 import { synchroniserPourUtilisateurCourant } from "@/lib/database/sync";
 import { enregistrerActivite } from "@/lib/audit/journal";
+import { lireDetail, consommerDetail } from "@/lib/produits/detail";
 
-// Service métier UNIQUE de création de vente : utilisé par l'écran
-// « Nouvelle vente » ET par le scanner de factures — jamais de logique
-// parallèle. Crée les lignes de vente (regroupées par transactionId), la
-// créance si paiement à crédit, et déduit le stock.
 export async function creerVente(params: {
   userId: string;
-  lignes: { produitId: string | null; nom: string; quantite: number; prixUnitaire: number }[];
+  lignes: { produitId: string | null; nom: string; quantite: number; prixUnitaire: number; unite?: "lot" | "detail" }[];
+  /** TVA ajoutée au total (ex. 19.25) ; mémorisée sur chaque ligne, le chiffre d'affaires reste hors taxe. */
+  tauxTva?: number | null;
   clientNom?: string;
-  clientTelephone?: string | null; // déjà formaté avec l'indicatif pays
+  clientTelephone?: string | null;
   modePaiement: "cash" | "momo" | "credit";
   dateEcheance?: string | null;
-  source?: string; // « manuel », « scan_facture », « vocal »…
-  // Date de la pièce (scanner : date lue sur la facture). Défaut : maintenant.
+  source?: string;
+
   date?: Date;
-  // Vente à crédit PARTIELLEMENT payée (scanner : « reste » lu sur la facture) :
-  // la créance ne porte que sur le reste, pas sur le total.
+
   montantRestantCredit?: number | null;
 }): Promise<{ venteIds: string[]; transactionId: string }> {
   const { userId, lignes } = params;
@@ -29,11 +27,31 @@ export async function creerVente(params: {
   const dateEcheance = params.dateEcheance ?? null;
 
   const venteIds: string[] = [];
-  // Identifiant de « transaction » commun à toutes les lignes du panier :
-  // permet de compter les VENTES (transactions) séparément des UNITÉS vendues.
+  // Lots à retirer du stock par produit (ventes à l'unité : on ouvre un lot seulement quand il le faut)
+  const lotsARetirer = new Map<string, number>();
+
   const transactionId = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await database.write(async () => {
     for (const ligne of lignes) {
+
+      let prixAchatUnitaire: number | null = null;
+      let lotsLigne = ligne.quantite;
+      if (ligne.produitId) {
+        try {
+          const prod: any = await database.get("produits").find(ligne.produitId);
+          prixAchatUnitaire = prod?.prixAchat ?? null;
+          const d = ligne.unite === "detail" ? lireDetail(prod.champsSupplementaires, prod.prixVente) : null;
+          if (d) {
+            // Vente à l'unité : coût d'achat = prix du lot ÷ unités ; stock en lots + reste du lot ouvert.
+            prixAchatUnitaire = prixAchatUnitaire != null ? prixAchatUnitaire / d.parLot : null;
+            const reste0 = (lotsARetirer.has("reste:" + ligne.produitId) ? lotsARetirer.get("reste:" + ligne.produitId)! : d.reste);
+            const r = consommerDetail({ ...d, reste: reste0 }, ligne.quantite);
+            lotsLigne = r.lots;
+            lotsARetirer.set("reste:" + ligne.produitId, r.reste);
+          }
+        } catch {}
+      }
+      if (ligne.produitId) lotsARetirer.set(ligne.produitId, (lotsARetirer.get(ligne.produitId) ?? 0) + lotsLigne);
       const vente = await database.get("ventes").create((v: any) => {
         v.userId = userId;
         v.produitId = ligne.produitId;
@@ -44,17 +62,16 @@ export async function creerVente(params: {
         v.clientTelephone = clientTelephone;
         v.modePaiement = modePaiement;
         v.source = params.source ?? "manuel";
-        v.donneesSupplementairesJson = JSON.stringify({ transactionId });
+        v.donneesSupplementairesJson = JSON.stringify({ transactionId, prixAchatUnitaire, unite: ligne.unite ?? "lot", tva: params.tauxTva ?? null });
         v.creeLe = dateOperation;
         v.synchronise = false;
       });
       venteIds.push(vente.id);
     }
 
-    // Paiement à crédit → on crée la créance correspondante.
     if (modePaiement === "credit") {
-      const totalVente = lignes.reduce((s, l) => s + l.quantite * l.prixUnitaire, 0);
-      // Paiement partiel : la créance ne porte que sur le reste dû.
+      const totalVente = Math.round(lignes.reduce((s, l) => s + l.quantite * l.prixUnitaire, 0) * (1 + (params.tauxTva ?? 0) / 100));
+
       const restant = params.montantRestantCredit != null && params.montantRestantCredit >= 0
         ? Math.min(params.montantRestantCredit, totalVente)
         : totalVente;
@@ -77,17 +94,19 @@ export async function creerVente(params: {
     }
   });
 
-  // Déduit le stock APRÈS l'écriture des ventes (transaction séparée,
-  // car enregistrerMouvementStock a sa propre database.write).
-  for (const ligne of lignes) {
-    if (ligne.produitId) {
-      await enregistrerMouvementStock({
-        userId: userId,
-        produitId: ligne.produitId,
-        type: "vente",
-        quantite: -ligne.quantite,
-        raison: "Vente",
-      });
+  for (const [cle, lots] of lotsARetirer) {
+    if (cle.startsWith("reste:")) continue;
+    const produitId = cle;
+    if (lots > 0) {
+      await enregistrerMouvementStock({ userId, produitId, type: "vente", quantite: -lots, raison: "Vente" });
+    }
+    const nouveauReste = lotsARetirer.get("reste:" + produitId);
+    if (nouveauReste !== undefined) {
+      try {
+        const prod: any = await database.get("produits").find(produitId);
+        const champs = { ...(prod.champsSupplementaires ?? {}), reste_detail: String(nouveauReste) };
+        await database.write(async () => { await prod.update((x: any) => { x.champsSupplementairesJson = JSON.stringify(champs); x.synchronise = false; }); });
+      } catch {}
     }
   }
 

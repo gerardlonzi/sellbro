@@ -18,11 +18,9 @@ const CLE_THEME = "theme_mode";
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const systemScheme = useColorScheme(); // détecte le réglage du téléphone
+  const systemScheme = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>("auto");
 
-  // Restaure le choix de l'utilisateur au démarrage — sinon le réglage du
-  // téléphone reprend le dessus à chaque réouverture de l'app.
   useEffect(() => {
     AsyncStorage.getItem(CLE_THEME).then((sauvegarde) => {
       if (sauvegarde === "clair" || sauvegarde === "sombre" || sauvegarde === "auto") {

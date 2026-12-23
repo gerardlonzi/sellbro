@@ -3,12 +3,8 @@ import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { ThemeColors } from "@/lib/theme/colors";
 
-// Tons disponibles, définis dans lib/theme/colors.ts (clair et sombre).
 export type TonPuce = "violet" | "lilas" | "bleu" | "vert" | "ambre" | "rose";
 
-// Trait + fond de chaque ton. Table explicite plutôt que clé construite : le
-// compilateur vérifie ainsi que chaque ton existe bien dans les deux palettes
-// (ThemeColors est dérivé de lightColors, donc darkColors doit suivre).
 const TONS: Record<TonPuce, { trait: keyof ThemeColors; fond: keyof ThemeColors }> = {
   violet: { trait: "puceViolet", fond: "puceVioletBg" },
   lilas: { trait: "puceLilas", fond: "puceLilasBg" },
@@ -18,8 +14,6 @@ const TONS: Record<TonPuce, { trait: keyof ThemeColors; fond: keyof ThemeColors 
   rose: { trait: "puceRose", fond: "puceRoseBg" },
 };
 
-// Icône posée sur une pastille colorée (carré arrondi). Remplace les icônes
-// nues, qui se perdaient au milieu du texte.
 export function PuceIcone({
   icone,
   ton = "violet",
@@ -28,9 +22,9 @@ export function PuceIcone({
 }: {
   icone: keyof typeof Feather.glyphMap;
   ton?: TonPuce;
-  /** Côté du carré arrondi, en pixels. */
+
   taille?: number;
-  /** Taille de l'icône. Par défaut ≈ 50 % de la pastille. */
+
   tailleIcone?: number;
 }) {
   const { colors } = useTheme();
@@ -43,8 +37,7 @@ export function PuceIcone({
         {
           width: taille,
           height: taille,
-          // Proportionnel à la taille : la pastille garde la même silhouette
-          // qu'elle soit posée dans une petite carte ou dans une ligne de liste.
+
           borderRadius: Math.round(taille * 0.32),
           backgroundColor: colors[fond],
         },
@@ -55,9 +48,6 @@ export function PuceIcone({
   );
 }
 
-// Répartition déterministe des tons : une même icône garde toujours la même
-// couleur d'un écran à l'autre. Sans ça, la même fonctionnalité changerait de
-// couleur selon la page, ce qui donne une interface brouillonne.
 const ORDRE_TONS: TonPuce[] = ["violet", "lilas", "bleu", "vert", "ambre", "rose"];
 
 export function tonPourIcone(icone: string): TonPuce {

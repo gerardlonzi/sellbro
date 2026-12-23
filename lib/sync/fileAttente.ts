@@ -14,8 +14,8 @@ async function ecrireFile(elements: ElementEnAttente[]) {
   await AsyncStorage.setItem(CLE_FILE, JSON.stringify(elements));
 }
 
-// Tente un envoi direct à Supabase ; si ça échoue (hors ligne, erreur
-// réseau), met en file d'attente locale au lieu de perdre la donnée.
+
+
 export async function enregistrerAvecSyncDifferee(table: string, donnees: any) {
   try {
     const { error } = await supabase.from(table).insert(donnees);
@@ -33,7 +33,7 @@ export async function nombreEnAttente(): Promise<number> {
   return (await lireFile()).length;
 }
 
-// À appeler dès que la connexion revient (voir hook ci-dessous).
+
 export async function traiterFileAttente(): Promise<{ reussies: number; echecs: number }> {
   const file = await lireFile();
   if (file.length === 0) return { reussies: 0, echecs: 0 };

@@ -12,9 +12,6 @@ import { usePlanActuel } from "@/lib/plan/usePlanActuel";
 import { useEssai } from "@/lib/trial/useEssai";
 import { useAbonnement } from "@/lib/plan/useAbonnement";
 
-// Carte d'abonnement des réglages : fond d'image, plan courant, jours restants
-// avec une jauge animée, et le bouton adapté à la situation
-// (essai → voir les offres, Starter → passer à Premium, expiré → renouveler).
 export function CarteAbonnement() {
   const { isDark } = useTheme();
   const { langue } = useLangue();

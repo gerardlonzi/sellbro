@@ -4,15 +4,10 @@ import { signalerModificationDonnees } from "@/lib/dataVersion";
 import { normaliserLibelle } from "./normalisation";
 import { AliasProduit } from "./types";
 
-// Alias produits du commerçant (niveau 5 du matching, §7) : chaque
-// correspondance CONFIRMÉE par l'utilisateur est mémorisée, et la prochaine
-// facture contenant le même libellé retrouve le produit automatiquement.
-// Stockés en local (WatermelonDB) et synchronisés — isolés par user_id.
-
 export async function chargerAlias(userId: string): Promise<AliasProduit[]> {
   const lignes = await database.get("product_aliases").query(Q.where("user_id", userId)).fetch();
   return (lignes as any[])
-    .filter((a) => a.produitId) // alias orphelin (produit supprimé) : ignoré
+    .filter((a) => a.produitId)
     .map((a) => ({
       id: a.id,
       userId: a.userId,
@@ -24,9 +19,6 @@ export async function chargerAlias(userId: string): Promise<AliasProduit[]> {
     }));
 }
 
-// Enregistre (ou met à jour) un alias après confirmation de l'utilisateur.
-// Unicité par (user_id, alias normalisé) : un libellé ne pointe que vers UN
-// produit — la dernière confirmation de l'utilisateur l'emporte.
 export async function enregistrerAlias(params: {
   userId: string;
   produitId: string;
@@ -51,7 +43,7 @@ export async function enregistrerAlias(params: {
         a.confiance = params.confiance ?? null;
         a.synchronise = false;
       });
-      // Nettoie les doublons éventuels.
+
       for (const extra of existants.slice(1)) await extra.destroyPermanently();
     } else {
       await database.get("product_aliases").create((a: any) => {

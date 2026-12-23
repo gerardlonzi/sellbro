@@ -11,12 +11,10 @@ type Metrique = { icone: keyof typeof Feather.glyphMap; libelle: string; valeur:
 
 type Props = {
   chargement: boolean;
-  // Page 1 : revenu + bénéfice du jour. Page 2 : produits vendus + ventes du jour.
+
   pages: [Metrique[], Metrique[]];
 };
 
-// Un seul bloc à fond d'image, deux pages qu'on fait glisser. Le texte est
-// toujours blanc : le voile vert garde la lisibilité en mode clair comme sombre.
 export function CarrouselMetriques({ chargement, pages }: Props) {
   const { isDark } = useTheme();
   const [largeur, setLargeur] = useState(0);

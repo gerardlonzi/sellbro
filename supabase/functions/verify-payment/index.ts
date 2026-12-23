@@ -1,16 +1,10 @@
-// Edge Function : vérification de secours d'un paiement resté "pending".
-// Appelée par l'app (bouton « Vérifier le statut », reprise au retour du
-// navigateur) — interroge le fournisseur qui a créé la transaction et applique
-// la même activation que le webhook si le paiement est confirmé.
-//
-// Déploiement : supabase functions deploy verify-payment
+
+
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { activerAbonnement } from "../_shared/activerAbonnement.ts";
 import { CORS, json } from "../_shared/pays.ts";
 import { REGISTRE } from "../_shared/providers/index.ts";
 
-// Répare les paiements confirmés jamais activés : transaction `success` récente
-// de l'utilisateur et AUCUN abonnement actif → on l'active.
 async function reparerSiNecessaire(
   admin: SupabaseClient,
   userId: string,
@@ -33,8 +27,6 @@ async function reparerSiNecessaire(
   }
   if (!tx) return false;
 
-  // Cette transaction a déjà donné lieu à un abonnement (aujourd'hui expiré) :
-  // la « réparer » offrirait un mois gratuit à chaque vérification.
   const { data: dejaUtilisee } = await admin
     .from("abonnements").select("id").eq("reference_transaction", tx.id).limit(1).maybeSingle();
   if (dejaUtilisee) return false;

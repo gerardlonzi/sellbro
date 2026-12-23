@@ -9,7 +9,7 @@ export function useTourGuide() {
 
   useEffect(() => {
     AsyncStorage.getItem(CLE_TOUR).then((valeur) => {
-      if (valeur !== "true") setAfficherTour(false); //
+      if (valeur !== "true") setAfficherTour(false);
     });
   }, []);
 

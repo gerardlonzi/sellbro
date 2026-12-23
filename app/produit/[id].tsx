@@ -1,6 +1,6 @@
 import { BarreFixe } from "@/components/BarreFixe";
 import { useEffect, useRef, useState } from "react";
-import { View, Pressable, ScrollView, StyleSheet, Alert, ActivityIndicator, Modal, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Pressable, ScrollView, StyleSheet, Alert, ActivityIndicator, Modal, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
 import { Text, TextInput } from "@/components/Texte";
 import { router, useLocalSearchParams } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -19,7 +19,10 @@ import { supprimerEnregistrement } from "@/lib/database/supprimer";
 import { televerserImagesLocales, estImageLocale } from "@/lib/storage/images";
 import { synchroniserPourUtilisateurCourant } from "@/lib/database/sync";
 import { calculerBenefice } from "@/lib/ventes/benefice";
+import { BlocDetail } from "@/components/BlocDetail";
+import type { ChampsDetail } from "@/lib/produits/detail";
 import { ImageCachee } from "@/components/ImageCachee";
+import { AvatarNom } from "@/components/AvatarNom";
 import { useCurrency } from "@/lib/currency/CurrencyProvider";
 
 export default function DetailProduit() {
@@ -27,8 +30,10 @@ export default function DetailProduit() {
   const { langue } = useLangue();
   const { showToast } = useToast();
   const { formater } = useCurrency();
+  const { width: largeur } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [chargement, setChargement] = useState(true);
+  const [detail, setDetail] = useState<ChampsDetail | null>(null);
   const [enregistrement, setEnregistrement] = useState(false);
   const [nom, setNom] = useState("");
   const [prixVente, setPrixVente] = useState("");
@@ -36,7 +41,7 @@ export default function DetailProduit() {
   const [quantite, setQuantite] = useState("");
   const [seuilAlerte, setSeuilAlerte] = useState("");
   const [champsSupp, setChampsSupp] = useState<Record<string, string>>({});
-  // Images modifiables : URIs locales (nouvelles) ou URLs distantes (existantes).
+
   const [images, setImages] = useState<string[]>([]);
   const [cameraOuverte, setCameraOuverte] = useState(false);
   const [permissionCamera, demanderPermissionCamera] = useCameraPermissions();
@@ -57,7 +62,11 @@ export default function DetailProduit() {
       setQuantite(String(p.quantiteStock));
       setSeuilAlerte(String(p.seuilAlerte));
       setChampsSupp(p.champsSupplementaires ?? {});
-      // Charge les images existantes (format multiple `images` ou ancien `image_uri`).
+      {
+        const c0: any = p.champsSupplementaires ?? {};
+        setDetail(Number(c0.unites_par_lot) >= 2 ? { unites_par_lot: String(c0.unites_par_lot), unite_gros: c0.unite_gros ?? "", unite_detail: c0.unite_detail ?? "", prix_detail: c0.prix_detail ? String(c0.prix_detail) : "" } : null);
+      }
+
       const cs = p.champsSupplementaires ?? {};
       try {
         setImages(cs.images ? JSON.parse(cs.images) : cs.image_uri ? [cs.image_uri] : []);
@@ -66,7 +75,6 @@ export default function DetailProduit() {
       }
     }
 
-    // Stats de vente de ce produit.
     const ventes = await database.get("ventes").query(Q.where("produit_id", id)).fetch();
     const ventesList = ventes as any[];
     const nbVentes = ventesList.reduce((s, v) => s + v.quantite, 0);
@@ -76,7 +84,7 @@ export default function DetailProduit() {
       if (v.clientNom) clientsMap[v.clientNom] = (clientsMap[v.clientNom] ?? 0) + v.quantite * v.prixUnitaire;
     }
     const topClients = Object.entries(clientsMap).map(([nom, montant]) => ({ nom, montant })).sort((a, b) => b.montant - a.montant).slice(0, 3);
-    // Bénéfice réel : quantité × (prix de vente − prix d'achat de CE produit).
+
     const produitsParId = new Map([[id, { prixAchat: (p as any)?.prixAchat ?? null }]]);
     setStats({ nbVentes, ca, benefice: calculerBenefice(ventesList, produitsParId), topClients });
 
@@ -96,7 +104,6 @@ export default function DetailProduit() {
     }
   }
 
-  // Capture in-app via expo-camera (comme dans l'écran de création, fiable sur Android).
   async function prendrePhoto() {
     if (!permissionCamera?.granted) {
       const res = await demanderPermissionCamera();
@@ -128,8 +135,7 @@ export default function DetailProduit() {
     try {
       const p = await database.get("produits").find(id);
       const userId = await obtenirUserId();
-      // On enregistre d'abord avec les URI locales (affichage immédiat, même
-      // hors ligne) ; le téléversement se fait en arrière-plan après coup.
+
       const imagesDistantes = images;
       const ancien = (p as any);
       const ancienPrix = ancien.prixVente;
@@ -137,9 +143,12 @@ export default function DetailProduit() {
       const nouveauPrix = Number(prixVente);
       const nouveauStock = Number(quantite) || 0;
 
-      // Met à jour les images dans les champs supplémentaires (supprime
-      // l'ancien format `image_uri` au passage).
-      const nouveauxChamps = { ...champsSupp };
+      const nouveauxChamps: Record<string, string> = { ...champsSupp };
+      for (const k of ["unites_par_lot", "unite_gros", "unite_detail", "prix_detail", "reste_detail"]) if (!detail || (k === "reste_detail" && false)) delete nouveauxChamps[k];
+      if (detail && Number(detail.unites_par_lot) >= 2) {
+        nouveauxChamps.unites_par_lot = String(Number(detail.unites_par_lot));
+        for (const k of ["unite_gros", "unite_detail", "prix_detail"] as const) { if (detail[k]) nouveauxChamps[k] = detail[k] as string; else delete nouveauxChamps[k]; }
+      }
       delete nouveauxChamps.image_uri;
       if (imagesDistantes.length > 0) nouveauxChamps.images = JSON.stringify(imagesDistantes);
       else delete nouveauxChamps.images;
@@ -158,15 +167,13 @@ export default function DetailProduit() {
       setChampsSupp(nouveauxChamps);
       setImages(imagesDistantes);
 
-      // Téléverse les images locales en arrière-plan puis met à jour la fiche
-      // avec les URL distantes (la sync poussera alors les bonnes URL).
       if (userId && imagesDistantes.some(estImageLocale)) {
         const idProduit = (p as any).id;
         const uris = imagesDistantes;
         (async () => {
           try {
             const distantes = await televerserImagesLocales(uris, "produits", userId);
-            if (!distantes.some((u) => !estImageLocale(u))) return; // hors ligne : la sync réessaiera
+            if (!distantes.some((u) => !estImageLocale(u))) return;
             const produit = (await database.get("produits").find(idProduit)) as any;
             const supp = JSON.parse(produit.champsSupplementairesJson || "{}");
             supp.images = JSON.stringify(distantes);
@@ -181,7 +188,6 @@ export default function DetailProduit() {
         })();
       }
 
-      // Description détaillée de ce qui a changé.
       const changements: string[] = [];
       if (nouveauPrix !== ancienPrix) changements.push(`prix changé de ${ancienPrix} à ${nouveauPrix}`);
       if (nouveauStock !== ancienStock) changements.push(`stock changé de ${ancienStock} à ${nouveauStock}`);
@@ -191,6 +197,9 @@ export default function DetailProduit() {
 
       await enregistrerActivite("produit", "modification", description);
       showToast(t("toast_produit_modifie", langue), "success");
+      if (Number(prixAchat) > 0 && Number(prixVente) < Number(prixAchat)) {
+        setTimeout(() => showToast(t("x_alerte_prix_perte", langue), "error"), 700);
+      }
       router.back();
     } finally {
       setEnregistrement(false);
@@ -198,9 +207,7 @@ export default function DetailProduit() {
   }
 
   async function confirmerSuppression() {
-    // Même garde que la suppression depuis la liste du stock : sans elle, un
-    // compte en essai expiré pouvait supprimer depuis cet écran mais pas
-    // depuis la liste.
+
     if (!(await peutEcrire())) {
       afficherPaywall(langue, () => router.push("/premium"));
       return;
@@ -235,124 +242,135 @@ export default function DetailProduit() {
     );
   }
 
-  return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <View style={styles.entete}>
-        <Pressable onPress={() => router.back()}>
-          <Feather name="x" size={20} color={colors.textSecondary} />
-        </Pressable>
-        <Text style={{ fontSize: 14, fontWeight: "500", color: colors.textPrimary }}>{nom}</Text>
-        <Pressable onPress={() => router.push(`/produit/mouvements/${id}`)} style={{ marginLeft: 12 }}>
-  <Feather name="clock" size={18} color={colors.textSecondary} />
-</Pressable>
-        {/* Suppression déplacée ici, en icône discrète : en bas du formulaire
-            elle se confondait avec le bouton « Enregistrer » et se déclenchait
-            par erreur. */}
-        <Pressable onPress={confirmerSuppression} hitSlop={10} style={{ marginLeft: 14 }}>
-          <Feather name="trash-2" size={18} color={colors.danger} />
-        </Pressable>
-      </View>
+  const rupture = Number(quantite) === 0;
+  const faible = !rupture && Number(quantite) <= (Number(seuilAlerte) || 5);
+  const encreStock = rupture ? colors.danger : faible ? colors.warning : colors.accent;
+  const fondStock = rupture ? colors.dangerBg : faible ? colors.warningBg : colors.accentBg;
+  const marge = Number(prixAchat) > 0 && Number(prixVente) > 0 ? Math.round(((Number(prixVente) - Number(prixAchat)) / Number(prixVente)) * 100) : null;
+  const valeurStock = (Number(prixAchat) || 0) * (Number(quantite) || 0);
+  const detailsSupp: { label: string; valeur: string }[] = [
+    { label: t("produit_champ_reference", langue), valeur: champsSupp.reference },
+    { label: t("produit_champ_couleur", langue), valeur: champsSupp.couleur },
+    { label: t("produit_champ_poids", langue), valeur: champsSupp.poids },
+    { label: t("produit_champ_description", langue), valeur: champsSupp.description },
+    { label: t("produit_champ_remarque", langue), valeur: champsSupp.remarque },
+  ].filter((d) => !!d.valeur);
 
-      {/* Statistiques du produit */}
-      <View style={[styles.blocChamps, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "600", marginBottom: 6 }}>{t("x_stats_titre", langue)}</Text>
-        <View style={styles.ligneChamp}>
-          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{t("x_stats_ventes", langue)}</Text>
-          <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "500" }}>{stats.nbVentes}</Text>
-        </View>
-        <View style={styles.ligneChamp}>
-          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{t("x_stats_ca", langue)}</Text>
-          <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "500" }}>{formater(stats.ca)}</Text>
-        </View>
-        <View style={styles.ligneChamp}>
-          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{t("x_stats_benefice", langue)}</Text>
-          <Text style={{ color: colors.success, fontSize: 13, fontWeight: "500" }}>{formater(stats.benefice)}</Text>
-        </View>
-        {stats.topClients.length > 0 && (
-          <View style={{ marginTop: 6 }}>
-            <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 4 }}>{t("x_stats_clients", langue)}</Text>
-            {stats.topClients.map((c) => (
-              <View key={c.nom} style={styles.ligneChamp}>
-                <Text style={{ color: colors.textPrimary, fontSize: 12 }}>{c.nom}</Text>
-                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{formater(c.montant)}</Text>
-              </View>
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      <View style={{ width: largeur, height: largeur * 0.72, backgroundColor: colors.accentBg }}>
+        {images.length > 0 ? (
+          <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
+            {images.map((uri, i) => (
+              <ImageCachee key={`${uri}-${i}`} uri={uri} style={{ width: largeur, height: largeur * 0.72 }} />
             ))}
+          </ScrollView>
+        ) : (
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+            <AvatarNom nom={nom || "?"} taille={96} />
           </View>
         )}
-      </View>
-
-      {/* Images : modifiables — toucher une miniature la supprime. */}
-      <View style={{ marginBottom: 16 }}>
-        <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>{t("produit_champ_image", langue)}</Text>
-        <View style={styles.ligneImages}>
-          {images.map((uri, i) => (
-            <Pressable key={`${uri}-${i}`} onPress={() => setImages((actuel) => actuel.filter((_, idx) => idx !== i))}>
-              <ImageCachee uri={uri} style={styles.miniatureImage} />
-              <View style={[styles.badgeSupprImage, { backgroundColor: colors.danger }]}>
-                <Feather name="x" size={10} color="#fff" />
-              </View>
+        <View style={styles.barreHero}>
+          <Pressable onPress={() => router.back()} style={styles.boutonRond} hitSlop={8}>
+            <Feather name="arrow-left" size={18} color="#fff" />
+          </Pressable>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Pressable onPress={() => router.push(`/produit/mouvements/${id}`)} style={styles.boutonRond} hitSlop={8}>
+              <Feather name="clock" size={17} color="#fff" />
             </Pressable>
+            <Pressable onPress={confirmerSuppression} style={styles.boutonRond} hitSlop={8}>
+              <Feather name="trash-2" size={17} color="#fff" />
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.corps}>
+        <Text style={{ fontSize: 22, fontWeight: "800", color: colors.textPrimary }} numberOfLines={2}>{nom}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
+          <Text style={{ fontSize: 22, fontWeight: "800", color: colors.accent }}>{formater(Number(prixVente) || 0)}</Text>
+          <View style={[styles.pastille, { backgroundColor: fondStock }]}>
+            <View style={[styles.point, { backgroundColor: encreStock }]} />
+            <Text style={{ color: encreStock, fontSize: 12.5, fontWeight: "700" }}>{quantite} {t("stock_en_stock", langue)}</Text>
+          </View>
+        </View>
+
+        <View style={styles.rangeeStats}>
+          <View style={[styles.tuile, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.tuileValeur, { color: colors.textPrimary }]}>{stats.nbVentes}</Text>
+            <Text style={[styles.tuileLabel, { color: colors.textMuted }]}>{t("x_stats_ventes", langue)}</Text>
+          </View>
+          <View style={[styles.tuile, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.tuileValeur, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>{formater(stats.ca)}</Text>
+            <Text style={[styles.tuileLabel, { color: colors.textMuted }]}>{t("x_stats_ca", langue)}</Text>
+          </View>
+          <View style={[styles.tuile, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.tuileValeur, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>{formater(stats.benefice)}</Text>
+            <Text style={[styles.tuileLabel, { color: colors.textMuted }]}>{t("x_stats_benefice", langue)}</Text>
+          </View>
+        </View>
+
+        <View style={[styles.groupe, { borderTopColor: colors.border }]}>
+          <LigneInfo label={t("produit_prix_achat", langue)} valeur={prixAchat ? formater(Number(prixAchat)) : "—"} colors={colors} />
+          <LigneInfo
+            label={marge !== null && marge < 0 ? (langue === "fr" ? "Perte" : "Loss") : t("x_marge", langue)}
+            valeur={marge !== null ? (marge < 0 ? `${Math.abs(marge)} %  (−${formater(Number(prixAchat) - Number(prixVente))} ${langue === "fr" ? "par unité" : "per unit"})` : `${marge} %`) : "—"}
+            colors={colors}
+            couleur={marge !== null && marge < 0 ? colors.danger : undefined}
+          />
+          <LigneInfo label={t("x_valeur_stock", langue)} valeur={valeurStock > 0 ? formater(valeurStock) : "—"} colors={colors} />
+          <LigneInfo label={t("produit_seuil", langue)} valeur={seuilAlerte || "—"} colors={colors} />
+          {detailsSupp.map((d) => (
+            <LigneInfo key={d.label} label={d.label} valeur={d.valeur} colors={colors} />
           ))}
-          <Pressable onPress={prendrePhoto} style={[styles.zoneImage, { borderColor: colors.border }]}>
-            <Feather name="camera" size={22} color={colors.textMuted} />
-            <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 4 }}>{t("produit_prendre_photo", langue)}</Text>
-          </Pressable>
-          <Pressable onPress={ajouterImages} style={[styles.zoneImage, { borderColor: colors.border }]}>
-            <Feather name="plus" size={22} color={colors.textMuted} />
-            <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 4 }}>{t("produit_ajouter_image", langue)}</Text>
-          </Pressable>
+        </View>
+
+        {stats.topClients.length > 0 && (
+          <View style={{ marginTop: 22 }}>
+            <Text style={[styles.titreSection, { color: colors.textMuted }]}>{t("x_stats_clients", langue)}</Text>
+            <View style={[styles.groupe, { borderTopColor: colors.border }]}>
+              {stats.topClients.map((c) => (
+                <LigneInfo key={c.nom} label={c.nom} valeur={formater(c.montant)} colors={colors} />
+              ))}
+            </View>
+          </View>
+        )}
+
+        <View style={{ marginTop: 22 }}>
+          <Text style={[styles.titreSection, { color: colors.textMuted }]}>{t("x_photos", langue)}</Text>
+          <View style={styles.ligneImages}>
+            {images.map((uri, i) => (
+              <Pressable key={`${uri}-${i}`} onPress={() => setImages((actuel) => actuel.filter((_, idx) => idx !== i))}>
+                <ImageCachee uri={uri} style={styles.miniatureImage} />
+                <View style={[styles.badgeSupprImage, { backgroundColor: colors.danger }]}>
+                  <Feather name="x" size={10} color="#fff" />
+                </View>
+              </Pressable>
+            ))}
+            <Pressable onPress={prendrePhoto} style={[styles.zoneImage, { borderColor: colors.border }]}>
+              <Feather name="camera" size={20} color={colors.textMuted} />
+            </Pressable>
+            <Pressable onPress={ajouterImages} style={[styles.zoneImage, { borderColor: colors.border }]}>
+              <Feather name="plus" size={20} color={colors.textMuted} />
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={{ marginTop: 22 }}>
+          <Text style={[styles.titreSection, { color: colors.textMuted }]}>{t("x_modifier_produit", langue)}</Text>
+          <Champ label={t("produit_nom_label", langue)} valeur={nom} onChange={setNom} colors={colors} />
+          <View style={styles.ligneDeux}>
+            <Champ label={t("produit_prix_vente", langue)} valeur={prixVente} onChange={setPrixVente} numerique colors={colors} style={{ flex: 1 }} />
+            <Champ label={t("produit_prix_achat", langue)} valeur={prixAchat} onChange={setPrixAchat} numerique colors={colors} style={{ flex: 1 }} />
+          </View>
+          <BlocDetail valeur={detail} onChange={setDetail} prixVente={Number(prixVente) || 0} prixAchat={Number(prixAchat) || 0} />
+          <View style={styles.ligneDeux}>
+            <Champ label={t("produit_quantite", langue)} valeur={quantite} onChange={setQuantite} numerique colors={colors} style={{ flex: 1 }} />
+            <Champ label={t("produit_seuil", langue)} valeur={seuilAlerte} onChange={setSeuilAlerte} numerique colors={colors} style={{ flex: 1 }} />
+          </View>
         </View>
       </View>
-
-      {Object.keys(champsSupp).length > 0 && (
-        <View style={[styles.blocChamps, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {champsSupp.couleur ? (
-            <View style={styles.ligneChamp}>
-              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{t("produit_champ_couleur", langue)}</Text>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <View style={[styles.pastilleCouleur, { backgroundColor: champsSupp.couleur }]} />
-                <Text style={{ color: colors.textPrimary, fontSize: 13 }}>{champsSupp.couleur}</Text>
-              </View>
-            </View>
-          ) : null}
-          {champsSupp.poids ? (
-            <View style={styles.ligneChamp}>
-              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{t("produit_champ_poids", langue)}</Text>
-              <Text style={{ color: colors.textPrimary, fontSize: 13 }}>{champsSupp.poids}</Text>
-            </View>
-          ) : null}
-          {champsSupp.remarque ? (
-            <View style={styles.ligneChamp}>
-              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{t("produit_champ_remarque", langue)}</Text>
-              <Text style={{ color: colors.textPrimary, fontSize: 13 }}>{champsSupp.remarque}</Text>
-            </View>
-          ) : null}
-          {champsSupp.description ? (
-            <View style={styles.ligneChamp}>
-              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{t("produit_champ_description", langue)}</Text>
-              <Text style={{ color: colors.textPrimary, fontSize: 13 }}>{champsSupp.description}</Text>
-            </View>
-          ) : null}
-          {champsSupp.reference ? (
-            <View style={styles.ligneChamp}>
-              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{t("produit_champ_reference", langue)}</Text>
-              <Text style={{ color: colors.textPrimary, fontSize: 13 }}>{champsSupp.reference}</Text>
-            </View>
-          ) : null}
-        </View>
-      )}
-
-      <Champ label={t("produit_nom_label", langue)} valeur={nom} onChange={setNom} colors={colors} />
-      <View style={styles.ligneDeux}>
-        <Champ label={t("produit_prix_vente", langue)} valeur={prixVente} onChange={setPrixVente} numerique colors={colors} style={{ flex: 1 }} />
-        <Champ label={t("produit_prix_achat", langue)} valeur={prixAchat} onChange={setPrixAchat} numerique colors={colors} style={{ flex: 1 }} />
-      </View>
-      <View style={styles.ligneDeux}>
-        <Champ label={t("produit_quantite", langue)} valeur={quantite} onChange={setQuantite} numerique colors={colors} style={{ flex: 1 }} />
-        <Champ label={t("produit_seuil", langue)} valeur={seuilAlerte} onChange={setSeuilAlerte} numerique colors={colors} style={{ flex: 1 }} />
-      </View>
-
     </ScrollView>
 
       <BarreFixe style={{ padding: 16, paddingBottom: 24, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background }}>
@@ -379,6 +397,15 @@ export default function DetailProduit() {
   );
 }
 
+function LigneInfo({ label, valeur, colors, couleur }: { label: string; valeur: string; colors: any; couleur?: string }) {
+  return (
+    <View style={[styles.ligneInfo, { borderBottomColor: colors.border }]}>
+      <Text style={{ color: couleur ?? colors.textSecondary, fontSize: 13.5 }}>{label}</Text>
+      <Text style={{ color: couleur ?? colors.textPrimary, fontSize: 13.5, fontWeight: couleur ? "800" : "600", flexShrink: 1, textAlign: "right", marginLeft: 16 }} numberOfLines={2}>{valeur}</Text>
+    </View>
+  );
+}
+
 function Champ({ label, valeur, onChange, numerique, colors, style }: any) {
   return (
     <View style={[{ marginBottom: 14 }, style]}>
@@ -387,15 +414,25 @@ function Champ({ label, valeur, onChange, numerique, colors, style }: any) {
         value={valeur}
         onChangeText={onChange}
         keyboardType={numerique ? "numeric" : "default"}
-        style={{ borderWidth: 1, borderColor: colors.border, color: colors.textPrimary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14 }}
+        style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, color: colors.textPrimary, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 }}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, paddingTop: 50 },
-  entete: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
+  corps: { paddingHorizontal: 18, paddingTop: 18 },
+  barreHero: { position: "absolute", top: 44, left: 14, right: 14, flexDirection: "row", justifyContent: "space-between" },
+  boutonRond: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
+  pastille: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
+  point: { width: 7, height: 7, borderRadius: 4 },
+  rangeeStats: { flexDirection: "row", gap: 10, marginTop: 18 },
+  tuile: { flex: 1, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 10, alignItems: "center" },
+  tuileValeur: { fontSize: 15, fontWeight: "800" },
+  tuileLabel: { fontSize: 10.5, fontWeight: "600", marginTop: 3 },
+  groupe: { marginTop: 18, borderTopWidth: StyleSheet.hairlineWidth },
+  ligneInfo: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth },
+  titreSection: { fontSize: 11, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase", marginBottom: 10 },
   ligneDeux: { flexDirection: "row", gap: 10 },
   imageProduit: { width: "100%", height: 160, borderRadius: 12, marginBottom: 16 },
   ligneImages: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

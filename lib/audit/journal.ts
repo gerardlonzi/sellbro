@@ -4,8 +4,6 @@ import { signalerModificationDonnees } from "@/lib/dataVersion";
 
 export type ActionType = "ajout" | "modification" | "suppression" | "alerte";
 
-// Enregistre une ligne dans le journal d'activité (local, WatermelonDB).
-// Ne doit jamais faire planter l'app : on avale les erreurs silencieusement.
 export async function enregistrerActivite(type: string, action: ActionType, description: string) {
   try {
     const userId = await obtenirUserId();
@@ -22,6 +20,5 @@ export async function enregistrerActivite(type: string, action: ActionType, desc
     });
     signalerModificationDonnees();
   } catch {
-    // Silencieux : le journal ne doit pas bloquer l'utilisateur.
   }
 }

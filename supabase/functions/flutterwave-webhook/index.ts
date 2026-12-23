@@ -1,8 +1,5 @@
-// Webhook Flutterwave : le header `verif-hash` doit être égal au secret hash
-// configuré dans le dashboard Flutterwave (secret FLUTTERWAVE_SECRET_HASH).
-// On ne fait PAS confiance au corps : on revérifie la transaction via l'API.
-//
-// Déploiement : supabase functions deploy flutterwave-webhook (verify_jwt = false)
+
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { activerAbonnement } from "../_shared/activerAbonnement.ts";
 import { flutterwave } from "../_shared/providers/flutterwave.ts";

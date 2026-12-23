@@ -3,6 +3,7 @@ import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Linking } f
 import { EtatVide, ListeSkeleton } from "@/components/EtatVide";
 import { Text, TextInput } from "@/components/Texte";
 import { router, useFocusEffect } from "expo-router";
+import { useRechargerSiModifie } from "@/lib/useRechargerSiModifie";
 import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { useLangue, t } from "@/lib/i18n";
@@ -44,11 +45,7 @@ export default function Fournisseurs() {
   const [seulementDette, setSeulementDette] = useState(false);
   const [tri, setTri] = useState<Tri>("nom");
 
-  useFocusEffect(
-    useCallback(() => {
-      charger();
-    }, [])
-  );
+  useRechargerSiModifie(charger, []);
 
   async function charger() {
     setChargement(true);
@@ -108,7 +105,6 @@ export default function Fournisseurs() {
         }
       />
 
-      {/* Barre de recherche */}
       <View style={[styles.barreRecherche, { borderColor: colors.border }]}>
         <Feather name="search" size={14} color={colors.textMuted} />
         <TextInput
@@ -125,7 +121,6 @@ export default function Fournisseurs() {
         )}
       </View>
 
-      {/* Filtres : montant dû + tri */}
       {filtresVisibles && (
         <View style={styles.ligneFiltres}>
           <PuceFiltre
@@ -149,7 +144,6 @@ export default function Fournisseurs() {
         </View>
       )}
 
-      {/* Résumé : nombre de fournisseurs et total dû */}
       {!chargement && fournisseurs.length > 0 && (
         <Apparition>
           <LinearGradient colors={totalDu > 0 ? ["#F2776B", "#D64545"] : [colors.accentClair, colors.accent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.resume}>
@@ -179,7 +173,7 @@ export default function Fournisseurs() {
         <ScrollView contentContainerStyle={{ paddingBottom: 90 }}>
           {filtres.map((f, i) => (
             <Apparition key={f.id} delai={Math.min(i, 8) * 40} depuis={10}>
-              <View style={[styles.carte, { backgroundColor: colors.surface, borderColor: colors.border }, ombre(colors, 1)]}>
+              <Pressable onPress={() => router.push(`/fournisseurs/${encodeURIComponent(f.nom)}` as any)} style={[styles.carte, { backgroundColor: colors.surface, borderColor: colors.border }, ombre(colors, 1)]}>
                 <View style={styles.ligneHaut}>
                   <AvatarNom nom={f.nom} taille={44} />
                   <View style={{ flex: 1 }}>
@@ -230,7 +224,7 @@ export default function Fournisseurs() {
                     </PressableAnime>
                   </View>
                 ) : null}
-              </View>
+              </Pressable>
             </Apparition>
           ))}
         </ScrollView>

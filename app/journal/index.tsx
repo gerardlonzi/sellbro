@@ -3,6 +3,7 @@ import { View, ScrollView, Pressable, StyleSheet, ActivityIndicator } from "reac
 import { EtatVide, ListeSkeleton } from "@/components/EtatVide";
 import { Text } from "@/components/Texte";
 import { router, useFocusEffect } from "expo-router";
+import { useRechargerSiModifie } from "@/lib/useRechargerSiModifie";
 import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { useLangue, t, Langue } from "@/lib/i18n";
@@ -25,7 +26,6 @@ const ICONES: Record<string, keyof typeof Feather.glyphMap> = {
   stock: "box",
 };
 
-// Libellés traduits pour les actions et les types (avec repli sur la valeur brute).
 function libelleAction(action: string, langue: Langue): string {
   const cle = `journal_action_${action}` as any;
   return t(cle, langue) ?? action;
@@ -42,11 +42,7 @@ export default function Journal() {
   const [chargement, setChargement] = useState(true);
   const [filtreType, setFiltreType] = useState<string | null>(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      charger();
-    }, [])
-  );
+  useRechargerSiModifie(charger, []);
 
   async function charger() {
     setChargement(true);

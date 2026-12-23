@@ -1,10 +1,10 @@
 import { appSchema, tableSchema } from "@nozbe/watermelondb";
 
 export const schema = appSchema({
-  // v5 : + donnees_supplementaires (JSON) sur depenses et fournisseurs —
-  // lien produit/fournisseur et champs personnalisés, synchronisés en jsonb.
-  // v6 : + product_aliases (alias appris par le scanner de factures,
-  // isolés par user_id — jamais partagés entre commerçants).
+  
+  
+  
+  
   version: 6,
   tables: [
     tableSchema({

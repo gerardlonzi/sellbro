@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { View, Pressable, StyleSheet, Share } from "react-native";
 import { Text } from "@/components/Texte";
 import { router, useFocusEffect } from "expo-router";
+import { useRechargerSiModifie } from "@/lib/useRechargerSiModifie";
 import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { useLangue, t } from "@/lib/i18n";
@@ -31,8 +32,7 @@ export default function Export() {
   const { formater } = useCurrency();
   const { plan } = usePlanActuel();
   const essai = useEssai();
-  // En essai (TRIAL) ou PRO : accès complet aux périodes, même si le plan
-  // n'est pas encore chargé (hors ligne) — sinon les puces étaient verrouillées.
+
   const planEffectif =
     essai.statut !== "FREE"
       ? { ...(plan ?? PLANS_PAR_DEFAUT.gratuit), rapportsMax: "annee" as const }
@@ -43,11 +43,7 @@ export default function Export() {
   const [chargement, setChargement] = useState(false);
   const [chargementStats, setChargementStats] = useState(true);
 
-  useFocusEffect(
-    useCallback(() => {
-      calculerStats();
-    }, [periode])
-  );
+  useRechargerSiModifie(calculerStats, [periode]);
 
   async function calculerStats() {
     setChargementStats(true);
@@ -56,8 +52,7 @@ export default function Export() {
     if (!userId) { setChargementStats(false); return; }
 
     const tousLesVentes = await database.get("ventes").query(Q.where("user_id", userId)).fetch();
-    // La borne de fin manquait : sans elle, un export « semaine » incluait aussi
-    // les ventes des jours APRÈS la fin de la période affichée.
+
     const ventes = (tousLesVentes as any[]).filter((v) => v.creeLe >= debut && v.creeLe <= fin);
     const ca = ventes.reduce((s, v) => s + v.quantite * v.prixUnitaire, 0);
 
@@ -80,7 +75,6 @@ export default function Export() {
     const topProduits = Object.entries(parProduit).map(([nom, d]) => ({ nom, ...d })).sort((a, b) => b.ventes - a.ventes || b.montant - a.montant).slice(0, 5);
     const topClients = Object.entries(parClient).map(([nom, montant]) => ({ nom, montant })).sort((a, b) => b.montant - a.montant).slice(0, 5);
 
-    // Bénéfice réel : Σ quantité × (prix vente − prix achat).
     const produitsParId = new Map((tousLesProduits as any[]).map((p) => [p.id, p]));
     setStats({ ca, benefice: calculerBenefice(ventes, produitsParId), ventes: ventes.length, parPaiement, produitsEnStock, ruptures, topProduits, topClients });
     setChargementStats(false);

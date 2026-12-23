@@ -25,7 +25,6 @@ export default function Contact() {
         </View>
       </Pressable>
 
-
       <Pressable onPress={() => Linking.openURL("mailto:contact.tosign@gmail.com")} style={[styles.boutonContact, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
         <Feather name="mail" size={18} color={colors.textPrimary} />
         <View>

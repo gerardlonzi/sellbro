@@ -1,16 +1,17 @@
 export type ThemeColors = typeof lightColors;
 
-
 export const lightColors = {
   background: "#F4F7F6",
   surface: "#FFFFFF",
   surfaceElevee: "#FFFFFF",
+  /** Fond des champs de saisie : blanc pur en clair (jamais confondu avec le fond de page grisé), bordure plus marquée. */
+  champ: "#FFFFFF",
+  champBordure: "#C5D2CD",
   border: "#E2E9E6",
   textPrimary: "#0E1A16",
   textSecondary: "#47585A",
   textMuted: "#7B8B86",
-  // Teal de marque (logo Cikap #25af93), version assombrie pour le contraste
-  // du texte blanc sur les boutons.
+
   accent: "#14917A",
   accentClair: "#25AF93",
   accentBg: "#E3F5F0",
@@ -30,10 +31,6 @@ export const lightColors = {
   onPro: "#FFFFFF",
   borderPro: "#B9B1F5",
 
-  // Tons des puces d'icônes (pastilles colorées). Chaque ton est une paire :
-  // `puceX` pour le trait, `puceXBg` pour le fond. Les teintes reprennent
-  // celles déjà employées ailleurs dans l'app (successBg, warningBg, infoBg…)
-  // plutôt qu'une gamme nouvelle, pour que l'ensemble reste cohérent.
   puceViolet: "#4C3CC0",
   puceVioletBg: "#ECEAFD",
   puceLilas: "#6D4AA8",
@@ -52,6 +49,8 @@ export const darkColors = {
   background: "#0C1412",
   surface: "#141F1C",
   surfaceElevee: "#1A2824",
+  champ: "#0F1A17",
+  champBordure: "#33443F",
   border: "#25332F",
   textPrimary: "#EEF5F2",
   textSecondary: "#A9BBB5",
@@ -75,8 +74,6 @@ export const darkColors = {
   onPro: "#ffffff",
   borderPro: "#908adc",
 
-  // Mêmes tons en sombre : fond profond, trait clair — la convention déjà
-  // suivie par successBg / warningBg / dangerBg ci-dessus.
   puceViolet: "#CECBF6",
   puceVioletBg: "#26215C",
   puceLilas: "#D6C2F0",

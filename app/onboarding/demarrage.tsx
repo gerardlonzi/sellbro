@@ -6,10 +6,6 @@ import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { useLangue, t } from "@/lib/i18n";
 
-// Petit écran de transition entre le splash natif et la configuration
-// de la boutique — donne un aperçu de la marque et de la promesse
-// principale de l'app pendant un court instant, plutôt que d'atterrir
-// brutalement sur un formulaire.
 export default function Demarrage() {
   const { colors } = useTheme();
   const { langue } = useLangue();

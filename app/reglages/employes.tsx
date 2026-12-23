@@ -27,13 +27,12 @@ export default function Employes() {
   async function charger() {
     setChargement(true);
     try {
-      // Timeout : hors ligne, getUser peut rester pendu et figer l'écran.
+
       const { data: { user } } = await avecTimeout(supabase.auth.getUser(), 5000);
       if (!user) { setChargement(false); return; }
       const { data } = await avecTimeout(supabase.from("employes").select("*").eq("proprietaire_id", user.id), 5000);
       setEmployes(data ?? []);
     } catch {
-      // Hors ligne : liste vide.
     }
     setChargement(false);
   }

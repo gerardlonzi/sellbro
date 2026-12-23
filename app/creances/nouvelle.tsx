@@ -77,7 +77,6 @@ export default function NouvelleCreance() {
       return;
     }
 
-    // Téléphone facultatif, mais si renseigné il doit être valide pour le pays.
     if (telephone.trim()) {
       const validation = validerTelephone(telephone.trim(), pays, langue);
       if (!validation.valide) {
@@ -91,9 +90,6 @@ export default function NouvelleCreance() {
 
     setChargement(true);
 
-    // Limite du plan Gratuit : nombre de créances/dettes actives.
-    // plan.quotaCreances === null signifie illimité (Starter/Premium).
-    // Pendant l'essai, pas de quota (expérience Premium complète).
     if (essai.statut !== "TRIAL" && plan?.quotaCreances) {
       const actives = await database
         .get("creances_dettes")
@@ -132,7 +128,7 @@ export default function NouvelleCreance() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <EnteteEcran
         titre={type === "creance" ? t("nouvelle_creance_titre", langue) : t("nouvelle_dette_titre", langue)}
@@ -235,7 +231,7 @@ export default function NouvelleCreance() {
         <Pressable style={styles.fondModal} onPress={() => setSelecteurProduitOuvert(false)}>
           <View style={[styles.feuilleModal, { backgroundColor: colors.surface }]}>
             <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: "600", marginBottom: 10 }}>{t("nouvelle_creance_champ_produit", langue)}</Text>
-            {/* État vide : aucun produit → message + raccourci vers l'ajout. */}
+
             {produits.length === 0 ? (
               <View style={{ alignItems: "center", paddingVertical: 20 }}>
                 <Feather name="package" size={28} color={colors.textMuted} />

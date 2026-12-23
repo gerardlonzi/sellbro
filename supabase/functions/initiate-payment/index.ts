@@ -1,20 +1,9 @@
-// Edge Function : déclenche un paiement Mobile Money SasPay (softpay).
-//
-// Déploiement : supabase functions deploy initiate-payment
-// Secret requis : supabase secrets set SASPAY_SECRET_KEY=sk_test_...
-//
-// Le montant est lu depuis la table `plans` côté serveur — jamais depuis le
-// client. L'Idempotency-Key (UUID généré ici) protège contre les doubles
-// paiements en cas de retry réseau.
+
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SASPAY_URL = "https://api.saspay.me/api/v1/payments/softpay/";
 
-// Réseaux autorisés par pays + devise de facturation (SasPay ne convertit
-// pas les montants Mobile Money : le prix doit être dans la devise du pays).
-// Miroir de lib/paiement/reseaux.ts — à garder synchronisé avec la doc SasPay
-// (https://docs.saspay.me/api-reference/payments/softpay). Les réseaux marqués
-// « inactif » dans la doc (eu_mobile_cm, orange_gn, e_money_sn) sont exclus.
 const PAYS: Record<string, { devise: string; reseaux: string[] }> = {
   BF: { devise: "XOF", reseaux: ["moov_bf", "orange_bf"] },
   BJ: { devise: "XOF", reseaux: ["celtiis_bj", "moov_bj", "mtn_bj"] },
@@ -29,7 +18,6 @@ const PAYS: Record<string, { devise: string; reseaux: string[] }> = {
   SL: { devise: "SLE", reseaux: ["orange_sl", "card"] },
   GM: { devise: "GMD", reseaux: ["africell_gm", "qmoney_gm"] },
 
-  // --- Afrique Centrale (Zone CFA XAF & CDF) ---
   CM: { devise: "XAF", reseaux: ["mtn_cm", "orange_cm", "card"] },
   CG: { devise: "XAF", reseaux: ["airtel_cg", "mtn_cg", "card"] },
   GA: { devise: "XAF", reseaux: ["airtel_ga", "moov_ga", "card"] },
@@ -38,7 +26,6 @@ const PAYS: Record<string, { devise: string; reseaux: string[] }> = {
   CD: { devise: "CDF", reseaux: ["airtel_cd", "orange_cd", "vodacom_cd"] },
   XC: { devise: "USD", reseaux: ["airtel_cd_usd", "orange_cd_usd", "vodacom_cd_usd", "card"] }, // RDC en USD
 
-  // --- Afrique de l'Est, Corne de l'Afrique & Australe ---
   KE: { devise: "KES", reseaux: ["mpesa_ke", "card"] },
   UG: { devise: "UGX", reseaux: ["airtel_ug", "mtn_ug", "card"] },
   TZ: { devise: "TZS", reseaux: ["airtel_tz", "halopesa_tz", "mpesa_tz", "tigo_tz", "card"] },
@@ -53,7 +40,6 @@ const PAYS: Record<string, { devise: string; reseaux: string[] }> = {
   MG: { devise: "MGA", reseaux: ["mvola_mg", "orange_mg", "airtel_mg"] },
   ZA: { devise: "ZAR", reseaux: ["card"] },
 
-  // --- Afrique du Nord & Moyen-Orient ---
   MA: { devise: "MAD", reseaux: ["card"] },
   DZ: { devise: "DZD", reseaux: ["card"] },
   TN: { devise: "TND", reseaux: ["card"] },
@@ -62,7 +48,6 @@ const PAYS: Record<string, { devise: string; reseaux: string[] }> = {
   SA: { devise: "SAR", reseaux: ["card"] },
   QA: { devise: "QAR", reseaux: ["card"] },
 
-  // --- Amériques & Europe (Paiement Carte bancaire / SWIFT) ---
   US: { devise: "USD", reseaux: ["card"] },
   CA: { devise: "CAD", reseaux: ["card"] },
   FR: { devise: "EUR", reseaux: ["card"] },
@@ -75,14 +60,12 @@ const PAYS: Record<string, { devise: string; reseaux: string[] }> = {
   BR: { devise: "BRL", reseaux: ["card"] },
   MX: { devise: "MXN", reseaux: ["card"] },
 
-  // --- Asie & Océanie ---
   IN: { devise: "INR", reseaux: ["card"] },
   CN: { devise: "CNY", reseaux: ["card"] },
   JP: { devise: "JPY", reseaux: ["card"] },
   AU: { devise: "AUD", reseaux: ["card"] },
   NZ: { devise: "NZD", reseaux: ["card"] },
 
-  // --- Option Crypto / Global (USDT, USDC, BTC, etc.) ---
   XY: { devise: "USD", reseaux: ["crypto", "card"] },
 };
 
@@ -102,7 +85,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
   try {
-    // 1) Authentification : le JWT de l'utilisateur est obligatoire.
+
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) return json({ error: "non authentifié" }, 401);
 
@@ -117,8 +100,6 @@ Deno.serve(async (req) => {
     const { data: { user }, error: errAuth } = await clientUser.auth.getUser();
     if (errAuth || !user) return json({ error: "session invalide" }, 401);
 
-    // 2) Entrée : numéro Mobile Money + réseau + pays (le numéro est saisi
-    //    par l'utilisateur à chaque paiement — jamais imposé depuis le profil).
     const { phone, network, country } = await req.json();
     if (!phone || typeof phone !== "string") return json({ error: "numéro requis" }, 400);
     const configPays = PAYS[country];
@@ -127,9 +108,6 @@ Deno.serve(async (req) => {
 
     const supabaseAdmin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    // 3) Montant depuis la table plans (source de vérité serveur). Le prix
-    //    de base est en XAF ; prix_par_devise (jsonb) peut définir un prix
-    //    spécifique par devise pour les autres pays, ex. {"XOF": 2000, "GHS": 50}.
     const { data: plan } = await supabaseAdmin
       .from("plans")
       .select("prix, prix_par_devise")
@@ -144,7 +122,6 @@ Deno.serve(async (req) => {
       return json({ error: `prix non configuré pour la devise ${devise}` }, 500);
     }
 
-    // 4) Trace en base AVANT l'appel SasPay (statut pending).
     const idempotencyKey = crypto.randomUUID();
     const { data: transaction, error: errInsert } = await supabaseAdmin
       .from("payment_transactions")
@@ -160,8 +137,6 @@ Deno.serve(async (req) => {
       .single();
     if (errInsert || !transaction) return json({ error: "création transaction impossible" }, 500);
 
-    // Nom du client pour SasPay (first_name/last_name requis par l'API) :
-    // on le découpe depuis le nom de boutique / les métadonnées du compte.
     let firstName = "Client";
     let lastName = "Cikap";
     try {
@@ -175,10 +150,8 @@ Deno.serve(async (req) => {
       if (morceaux.length > 0) firstName = morceaux[0];
       if (morceaux.length > 1) lastName = morceaux.slice(1).join(" ");
     } catch {
-      // Valeurs par défaut suffisantes.
     }
 
-    // 5) Appel SasPay softpay. Le montant est une string décimale ("2500.00").
     const reponse = await fetch(SASPAY_URL, {
       method: "POST",
       headers: {
@@ -192,8 +165,7 @@ Deno.serve(async (req) => {
         country,
         network,
         description: "Abonnement Cikap Pro",
-        // Les frais sont AJOUTÉS au montant affiché : c'est le payeur qui les
-        // prend en charge, tu reçois le prix exact.
+
         fee_charge_mode: "INCLUDED",
         customer: {
           email: user.email,
@@ -204,8 +176,6 @@ Deno.serve(async (req) => {
       }),
     });
 
-    // SasPay enveloppe la réponse : { success, data: {...}, code } — on
-    // déballe `data` si présente.
     const corpsSasPay = await reponse.json().catch(() => null);
     const resultat = corpsSasPay?.data ?? corpsSasPay;
 
@@ -214,15 +184,10 @@ Deno.serve(async (req) => {
         .from("payment_transactions")
         .update({ status: "failed", raw_webhook_payload: corpsSasPay, updated_at: new Date().toISOString() })
         .eq("id", transaction.id);
-      // On ne relaie PAS le message brut de SasPay au client (il peut contenir
-      // des mentions trompeuses type « solde insuffisant », que nous ne pouvons
-      // pas vérifier). Le client affiche un message générique traduit ; le code
-      // SasPay (missing_method, no_route_available…) reste dispo pour le debug.
+
       return json({ error: "initiation impossible", code: corpsSasPay?.code ?? resultat?.code ?? null }, 502);
     }
 
-    // 6) Succès de l'initiation (statut PENDING côté SasPay — la confirmation
-    //    finale arrive uniquement via le webhook).
     await supabaseAdmin
       .from("payment_transactions")
       .update({ saspay_transaction_id: resultat?.id ?? null, updated_at: new Date().toISOString() })
@@ -231,8 +196,7 @@ Deno.serve(async (req) => {
     return json({
       transaction_id: transaction.id,
       idempotency_key: idempotencyKey,
-      // Certains réseaux renvoient une page de confirmation à ouvrir — l'app
-      // doit la présenter à l'utilisateur, sinon le paiement ne se fait pas.
+
       checkout_url: resultat?.checkout_url ?? null,
     });
   } catch (e) {

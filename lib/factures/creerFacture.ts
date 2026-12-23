@@ -7,9 +7,9 @@ async function genererNumero(userId: string): Promise<string> {
   return `INV-${String(existantes + 1).padStart(6, "0")}`;
 }
 
-// Regroupe plusieurs lignes de vente (même client, même journée) en une facture.
+
 export async function creerFactureDepuisVentes(userId: string, venteIds: string[]) {
-  // Une seule requête au lieu d'une requête par vente (évite le N+1).
+  
   const ventes = (await database.get("ventes").query(Q.where("id", Q.oneOf(venteIds))).fetch()) as any[];
   const lignes = ventes.slice().sort((a, b) => (a.creeLe ?? 0) - (b.creeLe ?? 0));
 

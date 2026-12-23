@@ -6,7 +6,6 @@ import { useTheme } from "@/lib/theme/ThemeProvider";
 import { useLangue, t } from "@/lib/i18n";
 import { LinearGradient } from "expo-linear-gradient";
 
-
 export default function Decouverte() {
   const { colors } = useTheme();
   const { langue } = useLangue();
@@ -15,7 +14,6 @@ export default function Decouverte() {
 
   type Teinte = "accent" | "success" | "pro";
 
-
   function couleursTeinte(teinte: Teinte) {
     if (teinte === "success") return { fond: colors.successBg, forte: colors.success, onForte: colors.background };
     if (teinte === "pro") return { fond: colors.proBg, forte: colors.proFill, onForte: colors.onPro };
@@ -23,8 +21,6 @@ export default function Decouverte() {
   }
 
   const teinteActive = couleursTeinte("pro");
-
-
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -74,7 +70,6 @@ function CarteTelephone({ colors, children }: any) {
 function AperçuVocal({ colors, langue }: any) {
     type Teinte = "accent" | "success" | "pro";
 
-
   function couleursTeinte(teinte: Teinte) {
     if (teinte === "success") return { fond: colors.successBg, forte: colors.success, onForte: colors.background };
     if (teinte === "pro") return { fond: colors.proBg, forte: colors.proFill, onForte: colors.onPro };
@@ -121,7 +116,6 @@ function AperçuVocal({ colors, langue }: any) {
 
 function AperçuScan({ colors, langue }: any) {
     type Teinte = "accent" | "success" | "pro";
-
 
   function couleursTeinte(teinte: Teinte) {
     if (teinte === "success") return { fond: colors.successBg, forte: colors.success, onForte: colors.background };

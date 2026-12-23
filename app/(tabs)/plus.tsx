@@ -58,7 +58,6 @@ const SECTIONS: Section[] = [
   },
 ];
 
-// Regroupe les entrées par lignes de trois cartes.
 function parTrois<T>(liste: T[]): T[][] {
   const groupes: T[][] = [];
 
@@ -74,7 +73,6 @@ export default function Plus() {
   const { langue } = useLangue();
   const { accesScan, accesVocal } = useAccesIA();
 
-  // Les cartes IA conservent leur présentation horizontale.
   const OUTILS_IA = [
     {
       icone: "camera" as const,
@@ -117,14 +115,13 @@ export default function Plus() {
           {t("plus_titre", langue)}
         </Text>
 
-        
       </View>
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Outils IA */}
+
         <View style={{ marginBottom: 20 }}>
           <Text
             style={[
@@ -137,7 +134,7 @@ export default function Plus() {
 
           <View style={{ gap: 10 }}>
             {OUTILS_IA.map((o, i) => (
-              <Apparition key={o.route} delai={i * 90}>
+              <Apparition key={o.route} delai={i * 70} fondu={false} depuis={22}>
                 <PressableAnime
                   onPress={() =>
                     ouvrirOutilIA(o.route as any, o.acces, langue)
@@ -211,11 +208,11 @@ export default function Plus() {
           </View>
         </View>
 
-        {/* Sections métier : grille de trois colonnes */}
         {SECTIONS.map((section, si) => (
           <Apparition
             key={section.cle}
             delai={180 + si * 70}
+            fondu={false}
             style={{ marginBottom: 18 }}
           >
             <Text
@@ -265,7 +262,6 @@ export default function Plus() {
                   </PressableAnime>
                 ))}
 
-                {/* Complète la dernière ligne pour conserver trois colonnes. */}
                 {groupe.length < 3 &&
                   Array.from({
                     length: 3 - groupe.length,

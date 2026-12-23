@@ -9,26 +9,22 @@ import { PuceIcone, TonPuce } from "@/components/PuceIcone";
 import { fondPremium } from "@/lib/theme/fonds";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-// Briques visuelles partagées par le tableau de bord (Aperçu + Prévisions).
-
-// Titre de section : petit trait d'accent + libellé.
 export function TitreSection({ texte, delai = 0 }: { texte: string; delai?: number }) {
   const { colors } = useTheme();
   return (
-    <Apparition delai={delai} style={styles.titreLigne}>
+    <Apparition delai={delai} style={styles.titreLigne} fondu={false}>
       <View style={[styles.trait, { backgroundColor: colors.accent }]} />
       <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: "700", letterSpacing: 0.7, textTransform: "uppercase" }}>{texte}</Text>
     </Apparition>
   );
 }
 
-// Carte de section avec en-tête (pastille d'icône + titre + action facultative).
 export function CarteSection({
   icone, ton = "vert", titre, droite, children, style, delai = 0,
 }: { icone: keyof typeof Feather.glyphMap; ton?: TonPuce; titre: string; droite?: ReactNode; children: ReactNode; style?: ViewStyle; delai?: number }) {
   const { colors } = useTheme();
   return (
-    <Apparition delai={delai}>
+    <Apparition delai={delai} fondu={false}>
       <View style={[styles.carte, { backgroundColor: colors.surface, borderColor: colors.border }, ombre(colors, 1), style]}>
         <View style={styles.enteteCarte}>
           <PuceIcone icone={icone} ton={ton} taille={30} />
@@ -41,7 +37,6 @@ export function CarteSection({
   );
 }
 
-// Tuile chiffre clé : pastille, valeur (se réduit si le montant est long), libellé.
 export function TuileKpi({
   icone, ton, valeur, libelle, couleurValeur, tendance, style,
 }: { icone: keyof typeof Feather.glyphMap; ton: TonPuce; valeur: string; libelle: string; couleurValeur?: string; tendance?: ReactNode; style?: ViewStyle }) {
@@ -58,8 +53,6 @@ export function TuileKpi({
   );
 }
 
-// Bloc héros : chiffre d'affaires de la période sur fond d'image, avec les
-// sous-indicateurs en bas. Texte blanc quel que soit le mode (voile vert).
 export function HeroStats({
   libelle, valeur, variation, sous,
 }: { libelle: string; valeur: string; variation?: { pct: number | null; hausse: boolean | null }; sous: { icone: keyof typeof Feather.glyphMap; libelle: string; valeur: string }[] }) {
@@ -97,7 +90,6 @@ export function HeroStats({
   );
 }
 
-// Ligne de classement : rang, nom, valeur et barre de proportion.
 export function LigneClassement({
   rang, nom, detail, valeur, part, dernier,
 }: { rang: number; nom: string; detail?: string; valeur: string; part: number; dernier?: boolean }) {
@@ -122,7 +114,6 @@ export function LigneClassement({
   );
 }
 
-// Pastille de gravité (jours restants, variation…).
 export function Pastille({ texte, ton }: { texte: string; ton: "danger" | "warning" | "success" | "neutre" }) {
   const { colors } = useTheme();
   const map = {

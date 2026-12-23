@@ -1,7 +1,7 @@
 import { supabase } from "@/lib/supabase/client";
 import { obtenirIdentifiantAppareil } from "@/lib/trial/deviceTrial";
 
-const MAX_COMPTES_PAR_APPAREIL = 50; // au-delà, on bloque (usage familial/partagé raisonnable)
+const MAX_COMPTES_PAR_APPAREIL = 50; 
 
 export async function verifierLimiteAppareil(): Promise<boolean> {
   const identifiant = await obtenirIdentifiantAppareil();
@@ -13,7 +13,7 @@ export async function verifierLimiteAppareil(): Promise<boolean> {
     .maybeSingle();
 
   if (data && data.nombre_comptes >= MAX_COMPTES_PAR_APPAREIL) {
-    return false; // bloqué
+    return false; 
   }
   return true;
 }

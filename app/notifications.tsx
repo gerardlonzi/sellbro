@@ -28,8 +28,6 @@ export default function Notifications() {
   const [liste, setListe] = useState<Notification[]>([]);
   const [chargement, setChargement] = useState(true);
 
-  // Charge via le helper : en ligne depuis Supabase (mis en cache), hors ligne
-  // depuis le cache + les alertes détectées localement.
   useFocusEffect(
     useCallback(() => {
       setChargement(true);
@@ -39,8 +37,6 @@ export default function Notifications() {
     }, [])
   );
 
-  // Compose le libellé localisé : les alertes stockent seulement le nom de
-  // l'item, le préfixe est ajouté ici selon la langue de l'utilisateur.
   function libelle(n: Notification): string {
     if (n.type === "rupture_stock") return `${t("notif_rupture_stock", langue)} : ${n.message}`;
     if (n.type === "stock_faible") return `${t("notif_stock_faible", langue)} : ${n.message}`;
@@ -48,7 +44,6 @@ export default function Notifications() {
     return n.message;
   }
 
-  // Couleur d'icône différente selon le type d'alerte.
   function couleurIcone(n: Notification): string {
     if (n.lu) return colors.textMuted;
     if (n.type === "rupture_stock" || n.type === "creance_retard") return colors.danger;
@@ -57,14 +52,13 @@ export default function Notifications() {
   }
 
   async function marquerLue(id: string) {
-    // Local d'abord (fonctionne hors ligne), puis le serveur si possible.
+
     await marquerLueLocale(id);
     setListe((prev) => prev.map((n) => (n.id === id ? { ...n, lu: true } : n)));
     if (!id.startsWith("local|")) {
       try {
         await supabase.from("notifications").update({ lu: true }).eq("id", id);
       } catch {
-        // Hors ligne : l'état local suffit jusqu'à la prochaine connexion.
       }
     }
   }
@@ -77,7 +71,6 @@ export default function Notifications() {
     await Promise.all(ids.map((id) => marquerLue(id)));
   }
 
-  // Regroupe par jour (aujourd'hui / hier / plus ancien) pour une lecture rapide.
   const debutJour = new Date(); debutJour.setHours(0, 0, 0, 0);
   const debutHier = new Date(debutJour.getTime() - 86400000);
   const groupes: { cle: string; items: Notification[] }[] = [

@@ -23,9 +23,6 @@ type Ligne = {
   creeLe: Date;
 };
 
-// Présentation de chaque type de mouvement : le signe distingue une entrée
-// d'une sortie, la pastille porte la couleur. `mouvement_type_*` vient de
-// l'i18n — aucune correspondance de libellé en dur ici.
 const TYPES: Record<string, { icone: keyof typeof Feather.glyphMap; ton: TonPuce }> = {
   achat: { icone: "arrow-down-left", ton: "vert" },
   vente: { icone: "arrow-up-right", ton: "bleu" },
@@ -42,8 +39,6 @@ export default function Mouvements() {
   const [chargement, setChargement] = useState(true);
   const derniereVersion = useRef<number | null>(null);
 
-  // Ne recharge que si les données ont changé depuis la dernière visite —
-  // même principe que les écrans Stock et Clients.
   useFocusEffect(
     useCallback(() => {
       if (derniereVersion.current === null || versionDonnees() !== derniereVersion.current) {

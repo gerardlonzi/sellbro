@@ -1,6 +1,5 @@
-// Adaptateur Flutterwave (Standard / hosted payment). Écrit d'après la doc
-// publique (POST /v3/payments, GET /v3/transactions/verify_by_reference) :
-// À TESTER avec tes clés avant d'activer la ligne dans `payment_providers`.
+
+
 import { FournisseurPaiement } from "./types.ts";
 
 const BASE = "https://api.flutterwave.com/v3";
@@ -42,7 +41,7 @@ export const flutterwave: FournisseurPaiement = {
     const d = corps.data;
     const s = String(d.status ?? "").toLowerCase();
     if (s === "successful") {
-      // Garde-fou : le montant ET la devise payés doivent couvrir ce qu'on a facturé.
+
       if (tx.amount != null && Number(d.amount) < Number(tx.amount)) return { statut: "failed", payload: d };
       if (tx.currency && d.currency && String(d.currency).toUpperCase() !== String(tx.currency).toUpperCase()) return { statut: "failed", payload: d };
       return { statut: "success", payload: d, network: d.payment_type ?? "flutterwave", telephone: d.customer?.phone_number ?? null };

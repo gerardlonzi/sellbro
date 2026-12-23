@@ -2,17 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "@/lib/supabase/client";
 import { avecTimeout } from "@/lib/timeout";
 
-// Conversion de devise : le prix de base est stocké UNE SEULE FOIS en FCFA
-// (XAF), puis converti vers la devise locale de l'utilisateur selon son pays.
-// Un utilisateur hors zone CFA ne voit donc jamais un montant en FCFA.
-//
-// Seules les devises des pays supportés par SasPay sont gérées (voir
-// lib/paiement/reseaux.ts). Les taux réels sont lus depuis app_config
-// (clé `taux_conversion`) en ligne, puis mis en cache pour le hors ligne.
-
-// Taux de secours (fallback) si la config distante ET le cache sont absents.
 export const TAUX_DEPUIS_FCFA: Record<string, number> = {
-  // Afrique
+
   XAF: 1,
   XOF: 1,
   CDF: 5.0,
@@ -52,7 +43,6 @@ export const TAUX_DEPUIS_FCFA: Record<string, number> = {
   SDG: 0.95,
   ZWD: 3.8,
 
-  // International / Global / USD / Crypto / Autres devises de la liste
   USD: 0.0016,
   EUR: 0.0015,
   GBP: 0.0013,
@@ -71,26 +61,25 @@ export const TAUX_DEPUIS_FCFA: Record<string, number> = {
   XPF: 0.18,
 };
 
-// Devise par pays (code ISO) — uniquement les pays supportés par SasPay.
 export const DEVISES_PAR_PAYS: Record<string, string> = {
-  // Afrique
+
   CM: "XAF", CG: "XAF", GA: "XAF", CF: "XAF", TD: "XAF", GQ: "XAF",
   BF: "XOF", BJ: "XOF", CI: "XOF", ML: "XOF", NE: "XOF", SN: "XOF", TG: "XOF", GW: "XOF",
-  CD: "CDF", 
+  CD: "CDF",
   GH: "GHS",
-  GN: "GNF", 
-  KE: "KES", 
-  MW: "MWK", 
+  GN: "GNF",
+  KE: "KES",
+  MW: "MWK",
   NG: "NGN",
-  RW: "RWF", 
-  TZ: "TZS", 
-  UG: "UGX", 
+  RW: "RWF",
+  TZ: "TZS",
+  UG: "UGX",
   ZM: "ZMW",
   SO: "SOS", // Somalie
-  ET: "ETB", 
-  SL: "SLE", 
-  MA: "MAD", 
-  DZ: "DZD", 
+  ET: "ETB",
+  SL: "SLE",
+  MA: "MAD",
+  DZ: "DZD",
   TN: "TND",
   EG: "EGP", ZA: "ZAR", AO: "AOA", BI: "BIF", CV: "CVE",
   KM: "KMF", DJ: "DJF", ER: "ERN", SZ: "SZL", GM: "GMD",
@@ -98,7 +87,6 @@ export const DEVISES_PAR_PAYS: Record<string, string> = {
   MZ: "MZN", NA: "NAD", SC: "SCR", SD: "SDG", ST: "STN",
   ZW: "ZWD",
 
-  // Amériques
   US: "USD", CA: "CAD", BR: "BRL", MX: "MXN", AR: "ARS",
   CL: "CLP", CO: "COP", PE: "PEN", VE: "VES", UY: "UYU",
   PY: "PYG", BO: "BOB", EC: "USD", CR: "CRC", CU: "CUP",
@@ -107,7 +95,6 @@ export const DEVISES_PAR_PAYS: Record<string, string> = {
   DM: "XCD", GD: "XCD", GY: "GYD", JM: "JMD", KN: "XCD",
   LC: "XCD", VC: "XCD", SR: "SRD", TT: "TTD",
 
-  // Europe
   FR: "EUR", DE: "EUR", ES: "EUR", IT: "EUR", PT: "EUR",
   BE: "EUR", NL: "EUR", AT: "EUR", FI: "EUR", IE: "EUR",
   GR: "EUR", CY: "EUR", EE: "EUR", LV: "EUR", LT: "EUR",
@@ -118,7 +105,6 @@ export const DEVISES_PAR_PAYS: Record<string, string> = {
   ME: "EUR", AL: "ALL", MK: "MKD", BG: "BGN", IS: "ISK",
   MC: "EUR", SM: "EUR", VA: "EUR", AD: "EUR", LI: "CHF",
 
-  // Asie & Moyen-Orient
   CN: "CNY", IN: "INR", JP: "JPY", KR: "KRW", ID: "IDR",
   PK: "PKR", BD: "BDT", PH: "PHP", VN: "VND", IR: "IRR",
   TR: "TRY", TH: "THB", MM: "MMK", IQ: "IQD", SA: "SAR",
@@ -130,30 +116,21 @@ export const DEVISES_PAR_PAYS: Record<string, string> = {
   MN: "MNT", AM: "AMD", GE: "GEL", BN: "BND", BT: "BTN",
   MV: "MVR",
 
-  // Océanie
   AU: "AUD", NZ: "NZD", PG: "PGK", FJ: "FJD", SB: "SBD",
   VU: "VUV", WS: "WST", KI: "AUD", FM: "USD", MH: "USD",
   NR: "AUD", PW: "USD", TO: "TOP", TV: "AUD",
-  
-  // Cas spéciaux UI (Somalie/Crypto)
+
   XC: "USD",
   XY: "USD"
 };
 
 const CLE_CACHE = "taux_conversion_cache";
 
-// Taux actifs (fallback local + surcharge depuis app_config).
 let tauxActifs: Record<string, number> = { ...TAUX_DEPUIS_FCFA };
 
-// Charge les taux depuis la base (app_config), sinon depuis le cache local.
-// Appelé au démarrage (CurrencyProvider) — après l'inscription, les taux sont
-// donc récupérés en ligne puis sauvegardés localement pour le hors ligne.
 const CLE_MAJ = "taux_conversion_maj";
-const INTERVALLE_MAJ_MS = 12 * 3600 * 1000; // au plus 1 rafraîchissement toutes les 12 h par appareil
+const INTERVALLE_MAJ_MS = 12 * 3600 * 1000;
 
-// Demande au serveur de rafraîchir les taux EN TEMPS RÉEL (fonction `maj-taux` :
-// API de change → app_config, au plus 1 appel d'API par heure côté serveur) et
-// applique la réponse (taux manuels inclus) sans relire la table.
 async function rafraichirTauxEnLigne(): Promise<void> {
   try {
     const derniere = Number((await AsyncStorage.getItem(CLE_MAJ)) ?? 0);
@@ -165,7 +142,6 @@ async function rafraichirTauxEnLigne(): Promise<void> {
       await AsyncStorage.setItem(CLE_MAJ, String(Date.now()));
     }
   } catch {
-    // Hors ligne : on garde les derniers taux connus.
   }
 }
 
@@ -185,12 +161,10 @@ async function lireTauxConfig(): Promise<boolean> {
   return false;
 }
 
-// Charge les taux depuis la base (app_config), sinon depuis le cache local.
-// Appelé au démarrage (CurrencyProvider). En ligne, on déclenche aussi la mise
-// à jour temps réel côté serveur puis on relit la table.
 export async function chargerTauxDepuisConfig(): Promise<void> {
+  chargerMajorations().catch(() => {});
   if (await lireTauxConfig()) {
-    // Rafraîchissement en arrière-plan : n'ajoute aucune attente au démarrage.
+
     rafraichirTauxEnLigne().catch(() => {});
     return;
   }
@@ -202,19 +176,48 @@ export async function chargerTauxDepuisConfig(): Promise<void> {
   }
 }
 
-// Taux connu pour une devise, ou null. On n'utilise JAMAIS 1 par défaut :
-// un taux inconnu donnerait « 1 500 MXN » pour 1 500 FCFA.
 export function tauxPour(deviseCode: string): number | null {
   const t = tauxActifs[deviseCode] ?? TAUX_DEPUIS_FCFA[deviseCode];
   return typeof t === "number" && Number.isFinite(t) && t > 0 ? t : null;
 }
 
-// Convertit un montant en FCFA (XAF) vers la devise cible.
-// Montant invalide ou devise sans taux : 0 (les écrans testent avant d'afficher).
 export function convertirDepuisFcfa(montantFcfa: number, deviseCode: string): number {
   if (typeof montantFcfa !== "number" || !Number.isFinite(montantFcfa)) return 0;
   const taux = tauxPour(deviseCode);
   if (taux == null) return 0;
-  const valeur = montantFcfa * taux;
-  return taux >= 1 ? Math.round(valeur) : Math.max(1, Math.round(valeur));
+  return arrondirMontant(montantFcfa * taux, taux);
+}
+
+export function arrondirMontant(valeur: number, taux: number): number {
+  if (taux >= 0.1) return Math.round(valeur);
+  return Math.round(valeur * 100) / 100;
+}
+
+const CLE_MAJORATIONS = "majoration_prix_pays_cache";
+let majorations: Record<string, number> = {};
+
+async function chargerMajorations(): Promise<void> {
+  let brut: string | null = null;
+  try {
+    const { data } = await avecTimeout(
+      supabase.from("app_config").select("valeur").eq("cle", "majoration_prix_pays").maybeSingle(),
+      5000
+    );
+    if (data?.valeur) {
+      brut = data.valeur;
+      await AsyncStorage.setItem(CLE_MAJORATIONS, data.valeur);
+    }
+  } catch {}
+  if (!brut) brut = await AsyncStorage.getItem(CLE_MAJORATIONS);
+  try {
+    majorations = brut ? JSON.parse(brut) : {};
+  } catch {
+    majorations = {};
+  }
+}
+
+export function prixAbonnementFcfa(prixFcfa: number, codePays: string): number {
+  const pct = Number(majorations[codePays]);
+  if (!Number.isFinite(pct)) return prixFcfa;
+  return Math.max(0, Math.round(prixFcfa * (1 + pct / 100)));
 }

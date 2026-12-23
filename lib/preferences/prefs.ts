@@ -1,17 +1,12 @@
-// Préférences utilisateur synchronisées avec Supabase (table preferences_utilisateur).
-//
-// Principe « local d'abord » : une préférence est TOUJOURS écrite en local
-// (AsyncStorage) immédiatement — donc elle marche hors ligne — puis fusionnée
-// avec le serveur à la prochaine synchro. En cas de conflit, la modification la
-// plus récente gagne (horodatage par clé). Un nouvel appareil retrouve ainsi les
-// réglages de notifications, thème, modes d'affichage, objectifs…
+
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "@/lib/supabase/client";
 import { avecTimeout } from "@/lib/timeout";
 import { obtenirUserId } from "@/lib/auth/userCache";
 
 const PREFIXES = ["notif_", "theme_mode", "stock_mode_affichage", "vente_mode_affichage", "objectif_journalier_", "boutika_tour_termine"];
-// États techniques purement locaux (anti-doublon de notifications, etc.).
+
 const EXCLUS = ["notif_seuil_envoyes", "notif_cache", "notif_lues_locales", "notif_file"];
 const CLE_META = "prefs_meta_v1";
 
@@ -28,7 +23,6 @@ async function lireMeta(): Promise<Record<string, number>> {
   }
 }
 
-// Enregistre une préférence (local immédiat) et tente une synchro discrète.
 export async function sauverPreference(cle: string, valeur: string): Promise<void> {
   await AsyncStorage.setItem(cle, valeur);
   if (!estPreferenceSynchronisee(cle)) return;
@@ -46,7 +40,6 @@ export function synchroniserPreferencesSilencieux(): void {
     .catch(() => {});
 }
 
-// Fusion local ↔ serveur (dernier écrit gagne, par clé).
 export function synchroniserPreferences(userId: string): Promise<void> {
   if (enCours) return enCours;
   enCours = fusionner(userId).finally(() => { enCours = null; });
@@ -58,7 +51,7 @@ async function fusionner(userId: string): Promise<void> {
     supabase.from("preferences_utilisateur").select("donnees").eq("user_id", userId).maybeSingle(),
     8000
   );
-  if (error) return; // table absente / hors ligne : on réessaiera à la prochaine synchro
+  if (error) return;
   const distant: Record<string, { v: string; t: number }> = (data?.donnees as any) ?? {};
   const meta = await lireMeta();
 

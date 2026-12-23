@@ -7,6 +7,7 @@ import { View, ScrollView, StyleSheet, ActivityIndicator, Pressable, Share } fro
 import { EtatVide, ListeSkeleton } from "@/components/EtatVide";
 import { Text, TextInput } from "@/components/Texte";
 import { router, useFocusEffect } from "expo-router";
+import { useRechargerSiModifie } from "@/lib/useRechargerSiModifie";
 import { Feather } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useTheme } from "@/lib/theme/ThemeProvider";
@@ -45,7 +46,7 @@ export default function Depenses() {
   const [depenses, setDepenses] = useState<Depense[]>([]);
   const [revenusMois, setRevenusMois] = useState(0);
   const [chargement, setChargement] = useState(true);
-  // Filtres : mois (null = tous), jour précis (prioritaire), catégorie, fournisseur, recherche.
+
   const [mois, setMois] = useState<Date | null>(null);
   const [jour, setJour] = useState<Date | null>(null);
   const [categorieFiltre, setCategorieFiltre] = useState<string | null>(null);
@@ -54,14 +55,8 @@ export default function Depenses() {
   const [filtresVisibles, setFiltresVisibles] = useState(false);
   const [pickerVisible, setPickerVisible] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      charger();
-    }, [])
-  );
+  useRechargerSiModifie(charger, []);
 
-  // Liste de réapprovisionnement (ruptures + stock faible), partagée en texte
-  // au fournisseur via la feuille système — WhatsApp, SMS, mail…
   const [nbACommander, setNbACommander] = useState(0);
   async function partagerReappro() {
     const userId = await obtenirUserId();
@@ -83,7 +78,7 @@ export default function Depenses() {
     const userId = await obtenirUserId();
     if (!userId) { setChargement(false); return; }
     const resultats = await database.get("depenses").query(Q.where("user_id", userId), Q.sortBy("cree_le", Q.desc)).fetch();
-    // Compte les produits à commander pour n'afficher le bouton que si besoin.
+
     const tous = await database.get("produits").query(Q.where("user_id", userId)).fetch();
     setNbACommander((tous as any[]).filter((p) => p.quantiteStock <= p.seuilAlerte).length);
     setDepenses((resultats as any[]).map((d) => {
@@ -106,8 +101,6 @@ export default function Depenses() {
     setChargement(false);
   }
 
-  // Revenus du mois sélectionné (ou du mois courant si aucun filtre) :
-  // somme des quantité × prix unitaire des ventes.
   async function chargerRevenus(moisCible: Date) {
     const userId = await obtenirUserId();
     if (!userId) return;
@@ -128,7 +121,6 @@ export default function Depenses() {
     }, [jour, mois])
   );
 
-  // --- Filtres -------------------------------------------------------------
   const texteRecherche = recherche.trim().toLowerCase();
   const filtrees = depenses.filter((d) => {
     if (jour) {
@@ -151,7 +143,6 @@ export default function Depenses() {
     return true;
   });
 
-  // Catégories et fournisseurs présents dans les données (pour les puces).
   const categoriesPresentes = [...new Set(depenses.map((d) => d.categorie))];
   const fournisseursPresents = [...new Set(depenses.map((d) => d.fournisseurNom).filter(Boolean))] as string[];
 
@@ -172,7 +163,7 @@ export default function Depenses() {
         onRetour={() => router.back()}
         action={
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            {/* Partage de la liste de réapprovisionnement au fournisseur. */}
+
             {nbACommander > 0 && (
               <Pressable onPress={partagerReappro} style={styles.boutonFiltre} hitSlop={8} accessibilityLabel={t("reappro_titre", langue)}>
                 <Feather name="truck" size={16} color={colors.textSecondary} />
@@ -189,7 +180,6 @@ export default function Depenses() {
         }
       />
 
-      {/* Barre de recherche */}
       <View style={[styles.barreRecherche, { borderColor: colors.border }]}>
         <Feather name="search" size={14} color={colors.textMuted} />
         <TextInput
@@ -208,7 +198,7 @@ export default function Depenses() {
 
       {filtresVisibles && (
         <View>
-          {/* Filtre par mois : navigation ‹ mois › + sélecteur de jour précis */}
+
           <View style={styles.ligneFiltreMois}>
             <Pressable onPress={() => changerMois(-1)} hitSlop={10}>
               <Feather name="chevron-left" size={18} color={colors.textSecondary} />
@@ -225,7 +215,7 @@ export default function Depenses() {
             <Pressable onPress={() => changerMois(1)} hitSlop={10}>
               <Feather name="chevron-right" size={18} color={colors.textSecondary} />
             </Pressable>
-            {/* Sélecteur de jour précis */}
+
             <Pressable onPress={() => setPickerVisible(true)} hitSlop={10} style={{ marginLeft: 4 }}>
               <Feather name="calendar" size={17} color={jour ? colors.accent : colors.textSecondary} />
             </Pressable>
@@ -243,7 +233,6 @@ export default function Depenses() {
             />
           )}
 
-          {/* Filtre par catégorie */}
           {categoriesPresentes.length > 1 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.ligneFiltres}>
               <View style={{ flexDirection: "row", gap: 6 }}>
@@ -255,7 +244,6 @@ export default function Depenses() {
             </ScrollView>
           )}
 
-          {/* Filtre par fournisseur */}
           {fournisseursPresents.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.ligneFiltres}>
               <View style={{ flexDirection: "row", gap: 6 }}>
@@ -281,7 +269,7 @@ export default function Depenses() {
                 <Text style={{ color: "#fff", fontSize: 18, fontWeight: "800" }}>{filtrees.length}</Text>
               </View>
             </View>
-            {/* Calcul intégré : revenus du mois − dépenses du mois (jour précis exclu) */}
+
             {!jour && (
               <View style={styles.resumeBas}>
                 <View style={{ flex: 1 }}>
@@ -322,7 +310,7 @@ export default function Depenses() {
                     {d.modePaiement ? <View style={[styles.mini, { backgroundColor: colors.accentBg }]}><Text style={{ color: colors.accent, fontSize: 10.5, fontWeight: "700" }}>{libellePaiement(d.modePaiement, langue)}</Text></View> : null}
                     {d.recurrence ? <View style={[styles.mini, { backgroundColor: colors.warningBg }]}><Feather name="repeat" size={9} color={colors.warning} /><Text style={{ color: colors.warning, fontSize: 10.5, fontWeight: "700" }}>{t(d.recurrence === "hebdo" ? "depense_rec_hebdo" : "depense_rec_mensuelle", langue)}</Text></View> : null}
                   </View>
-                  {d.fournisseurNom ? <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 3 }}>{t("filtre_fournisseur", langue)} : {d.fournisseurNom}</Text> : null}
+                  {d.fournisseurNom ? <Pressable onPress={() => router.push(`/fournisseurs/${encodeURIComponent(d.fournisseurNom!)}` as any)} hitSlop={6}><Text style={{ color: colors.accent, fontSize: 11, marginTop: 3, fontWeight: "600" }}>{t("filtre_fournisseur", langue)} : {d.fournisseurNom} ›</Text></Pressable> : null}
                   {d.produitNom ? <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 1 }}>{d.produitNom}</Text> : null}
                   {d.reference ? <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 1 }}>#{d.reference}</Text> : null}
                   {Object.entries(d.champs).map(([nom, valeur]) => (

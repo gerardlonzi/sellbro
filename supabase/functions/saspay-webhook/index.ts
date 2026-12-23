@@ -1,15 +1,5 @@
-// Edge Function : webhook SasPay — SEULE source de vérité pour confirmer un
-// paiement (jamais la réponse de l'appel softpay initial).
-//
-// Déploiement : supabase functions deploy saspay-webhook
-// (config.toml : verify_jwt = false pour cette fonction)
-// Secret requis : SASPAY_WEBHOOK_SIGNING_SECRET (copié à la création du
-// webhook dans le dashboard SasPay — non ré-affichable ensuite).
-//
-// Vérifications obligatoires, dans l'ordre :
-//   1. Lecture du corps BRUT (jamais de JSON.parse avant la signature)
-//   2. Fraîcheur : X-Webhook-Timestamp à ±5 minutes de l'heure serveur
-//   3. Signature : HMAC-SHA256(secret, "{timestamp}.{corps}") en temps constant
+
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { activerAbonnement } from "../_shared/activerAbonnement.ts";
 
@@ -19,7 +9,6 @@ function hex(buffer: ArrayBuffer): string {
   return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Comparaison en temps constant (pas de === sur les signatures).
 function comparaisonSure(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -32,10 +21,8 @@ Deno.serve(async (req) => {
     const secret = Deno.env.get("SASPAY_WEBHOOK_SIGNING_SECRET");
     if (!secret) return new Response("non configuré", { status: 500 });
 
-    // 1) Corps brut.
     const corps = await req.text();
 
-    // 2) Fraîcheur du timestamp (anti-rejeu).
     const timestamp = req.headers.get("X-Webhook-Timestamp");
     if (!timestamp) return new Response("timestamp manquant", { status: 403 });
     const age = Math.abs(Date.now() / 1000 - Number(timestamp));
@@ -43,7 +30,6 @@ Deno.serve(async (req) => {
       return new Response("timestamp expiré", { status: 403 });
     }
 
-    // 3) Signature HMAC-SHA256 en temps constant.
     const signature = req.headers.get("X-Webhook-Signature") ?? "";
     const cle = await crypto.subtle.importKey(
       "raw",
@@ -57,7 +43,6 @@ Deno.serve(async (req) => {
       return new Response("signature invalide", { status: 403 });
     }
 
-    // 4) Traitement de l'événement.
     const payload = JSON.parse(corps);
     const evenement: string = payload.event ?? "";
     const donnees = payload.data ?? payload;
@@ -68,7 +53,6 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Retrouve la transaction interne via l'id SasPay (paiement softpay).
     let { data: transaction } = saspayId
       ? await supabaseAdmin
           .from("payment_transactions")
@@ -77,9 +61,6 @@ Deno.serve(async (req) => {
           .maybeSingle()
       : { data: null };
 
-    // Checkout hébergé : l'id de transaction SasPay n'était pas connu à la
-    // création de la session. On le retrouve en interrogeant les sessions
-    // checkout PENDING récentes (session.transaction === id du webhook).
     if (!transaction && saspayId) {
       const saspayKey = Deno.env.get("SASPAY_SECRET_KEY");
       if (saspayKey) {
@@ -98,11 +79,11 @@ Deno.serve(async (req) => {
               `https://api.saspay.me/api/v1/checkout-sessions/${candidat.checkout_session_id}/`,
               { headers: { Authorization: `Bearer ${saspayKey}` } }
             );
-            // SasPay enveloppe la réponse : { success, data: {...} }
+
             const corps = await r.json().catch(() => null);
             const session = corps?.data ?? corps;
             if (session?.transaction && session.transaction === saspayId) {
-              // Lien établi : on mémorise l'id de transaction SasPay.
+
               await supabaseAdmin
                 .from("payment_transactions")
                 .update({ saspay_transaction_id: saspayId, updated_at: new Date().toISOString() })
@@ -111,7 +92,6 @@ Deno.serve(async (req) => {
               break;
             }
           } catch {
-            // Session illisible : on tente la suivante.
           }
         }
       }
@@ -119,14 +99,13 @@ Deno.serve(async (req) => {
 
     if (!transaction) return new Response("transaction inconnue", { status: 200 });
 
-    // Idempotence : un webhook déjà traité ne ré-active pas l'abonnement.
     if (transaction.status !== "pending") return new Response("déjà traité", { status: 200 });
 
     if (evenement === "transaction.success") {
       await activerAbonnement(supabaseAdmin, {
         transactionId: transaction.id,
         userId: transaction.user_id,
-        // Doc SasPay : le numéro débité est dans `msisdn` (pas customer.phone).
+
         phone: donnees.msisdn ?? donnees.customer?.phone ?? null,
         network: donnees.network ?? null,
         payload,
@@ -142,7 +121,6 @@ Deno.serve(async (req) => {
         .eq("id", transaction.id);
     }
 
-    // 5) Toujours 200, rapidement (timeout SasPay ~15 s).
     return new Response("ok", { status: 200 });
   } catch (e) {
     return new Response(`erreur: ${e}`, { status: 500 });

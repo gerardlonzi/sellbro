@@ -1,8 +1,5 @@
 import { Pays } from "./pays";
 
-// Nombre de chiffres locaux (sans l'indicatif) attendu par pays.
-// Clé = code pays ISO. Valeurs par défaut appliquées quand le pays
-// n'a pas d'entrée explicite (9 chiffres pour la plupart des mobiles).
 const LONGUEURS_PAR_PAYS: Record<string, number[]> = {
   CM: [9], // Cameroun
   CI: [10], // Côte d'Ivoire
@@ -56,7 +53,6 @@ const LONGUEURS_PAR_PAYS: Record<string, number[]> = {
   SC: [7], // Seychelles
   TD: [8], // Tchad
 
-  // Amériques
   US: [10], // États-Unis
   CA: [10], // Canada
   BR: [10, 11], // Brésil
@@ -92,7 +88,6 @@ const LONGUEURS_PAR_PAYS: Record<string, number[]> = {
   SR: [6, 7], // Suriname
   TT: [7], // Trinité-et-Tobago
 
-  // Europe
   FR: [9], // France
   GB: [10], // Royaume-Uni
   DE: [10, 11], // Allemagne
@@ -139,7 +134,6 @@ const LONGUEURS_PAR_PAYS: Record<string, number[]> = {
   SI: [8], // Slovénie
   SK: [9], // Slovaquie
 
-  // Asie & Moyen-Orient
   CN: [11], // Chine
   IN: [10], // Inde
   JP: [10], // Japon
@@ -187,7 +181,6 @@ const LONGUEURS_PAR_PAYS: Record<string, number[]> = {
   BT: [8], // Bhoutan
   MV: [7], // Maldives
 
-  // Océanie
   AU: [9], // Australie
   NZ: [9], // Nouvelle-Zélande
   PG: [7, 8], // Papouasie-Nouvelle-Guinée
@@ -210,15 +203,13 @@ export function longueursAutorisees(pays: Pays): number[] {
 
 export type ResultatValidation = { valide: boolean; message?: string };
 
-// Valide un numéro de téléphone local (sans indicatif) selon le pays choisi :
-// uniquement des chiffres, et une longueur autorisée par le pays.
 export function validerTelephone(numero: string, pays: Pays, langue: "fr" | "en" = "fr"): ResultatValidation {
   const fr = langue === "fr";
   const chiffres = numero.replace(/\D/g, "");
   if (chiffres.length === 0) {
     return { valide: false, message: fr ? "Le numéro est vide." : "The number is empty." };
   }
-  // Caractères non numériques (lettres, symboles) → invalide.
+
   if (numero.replace(/\s/g, "") !== chiffres) {
     return { valide: false, message: fr ? "Le numéro ne doit contenir que des chiffres." : "The number must contain digits only." };
   }

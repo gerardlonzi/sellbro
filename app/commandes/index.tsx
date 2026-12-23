@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { View, ScrollView, Pressable, StyleSheet, ActivityIndicator } from "react-native";
 import { Text, TextInput } from "@/components/Texte";
 import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
+import { useRechargerSiModifie } from "@/lib/useRechargerSiModifie";
 import { Feather } from "@expo/vector-icons";
 import { EtatVide } from "@/components/EtatVide";
 import { ListeSkeleton } from "@/components/EtatVide";
@@ -21,7 +22,6 @@ import { ValeursFiltre, VALEURS_FILTRE_VIDES } from "@/lib/filtres/types";
 import { dansPeriode, dansPlageMontant } from "@/lib/filtres/appliquerFiltres";
 import { MenuContextuel } from "@/components/MenuContextuel";
 import { BoutonFlottant } from "@/components/BoutonFlottant";
-
 
 type Vente = {
   id: string; quantite: number; prix_unitaire: number; client_nom: string | null;
@@ -43,11 +43,7 @@ export default function Commandes() {
   const { client } = useLocalSearchParams<{ client?: string }>();
   const [montantCreance, setMontantCreance] = useState(0);
 
-  useFocusEffect(
-    useCallback(() => {
-      chargerVentes();
-    }, [client])
-  );
+  useRechargerSiModifie(chargerVentes, [client]);
 
   async function chargerVentes() {
     setChargement(true);

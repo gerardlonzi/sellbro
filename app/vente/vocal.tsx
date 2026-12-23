@@ -11,7 +11,7 @@ import { useTheme } from "@/lib/theme/ThemeProvider";
 import { useLangue, t } from "@/lib/i18n";
 import { transcrireAudio } from "@/lib/ai/voice";
 import { useAccesIA } from "@/lib/ia/useAccesIA";
-import { peutEcrire } from "@/lib/trial/gate";
+import { compterUsageIA } from "@/lib/plan/usageIA";
 import { afficherPaywall } from "@/lib/trial/paywall";
 import { obtenirUserId } from "@/lib/auth/userCache";
 import { chargerCatalogue } from "@/lib/scanner/candidats";
@@ -19,9 +19,6 @@ import { chargerAlias } from "@/lib/scanner/aliases";
 import { documentDepuisTranscription } from "@/lib/ai/parserVocal";
 import { definirScanEnCours } from "@/lib/scanner/scanEnCours";
 
-// Vente à la voix : enregistrement (15 s max) → transcription IA → l'écran de
-// VALIDATION (le même que le scan de factures). Le texte transcrit peut être
-// corrigé avant de continuer ; rien n'est enregistré sans validation.
 const DUREE_MAX = 15;
 type Etape = "attente" | "enregistrement" | "traitement" | "resultat";
 const NB_BARRES = 24;
@@ -43,7 +40,6 @@ export default function EnregistrementVocal() {
   const enregistre = etape === "enregistrement";
   const anneaux = usePulsation(enregistre || etape === "attente", enregistre ? 900 : 1700, 0, 1);
 
-  // Barres de la forme d'onde : transformation d'échelle (driver natif).
   const barres = useRef(Array.from({ length: NB_BARRES }, () => new Animated.Value(0.18))).current;
   useEffect(() => {
     if (!enregistre) {
@@ -68,7 +64,6 @@ export default function EnregistrementVocal() {
     minuteur.current = null;
   }
 
-  // Compte à rebours pendant l'enregistrement.
   useEffect(() => {
     if (etape !== "enregistrement") return;
     minuteur.current = setInterval(() => {
@@ -82,14 +77,13 @@ export default function EnregistrementVocal() {
       });
     }, 1000);
     return arreterMinuteur;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [etape]);
 
   useEffect(() => arreterMinuteur, []);
 
   async function demarrer() {
-    // Accès IA (Premium ou essai actif) + écriture autorisée.
-    if (!accesVocal || !(await peutEcrire())) {
+
+    if (!accesVocal) {
       afficherPaywall(langue, () => router.push("/premium"), { raison: "ia" });
       return;
     }
@@ -134,15 +128,16 @@ export default function EnregistrementVocal() {
       if (!r.ok) {
         setEtape("attente");
         arretEnCours.current = false;
-        // Message = vraie cause, pour ne pas faire répéter l'utilisateur pour rien.
+
         if (r.erreur === "reserve") afficherPaywall(langue, () => router.push("/premium"), { raison: "ia" });
-        else if (r.erreur === "quota") Alert.alert("", t("vocal_quota_epuise", langue));
+        else if (r.erreur === "quota") Alert.alert(t("quota_atteint_titre", langue), t("quota_atteint", langue));
         else if (r.erreur === "hors_ligne") Alert.alert("", t("erreur_ia_hors_ligne", langue));
         else if (r.erreur === "session") Alert.alert("", t("erreur_ia_session", langue));
         else if (r.erreur === "silence") Alert.alert("", t("vocal_silence", langue));
         else Alert.alert("", t("erreur_ia_serveur", langue));
         return;
       }
+      compterUsageIA("vocal");
       setTexte(r.texte);
       setEtape("resultat");
       arretEnCours.current = false;
@@ -162,8 +157,6 @@ export default function EnregistrementVocal() {
     setEtape("attente");
   }
 
-  // Transcription → document structuré (matching LOCAL contre le catalogue et
-  // les alias) → écran de validation.
   async function continuer() {
     const userId = await obtenirUserId();
     const [catalogue, alias] = userId ? await Promise.all([chargerCatalogue(userId), chargerAlias(userId)]) : [[], []];
@@ -195,7 +188,7 @@ export default function EnregistrementVocal() {
         <View style={{ width: 38 }} />
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {etape !== "resultat" && (
           <View style={styles.centre}>
             {etape !== "traitement" && (

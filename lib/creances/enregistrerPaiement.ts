@@ -33,8 +33,6 @@ export async function listerCreancesOuvertes(
     }));
 }
 
-// Applique un paiement à une créance/dette EXISTANTE. Jamais d'écriture
-// décidée par l'IA : l'utilisateur a choisi la ligne à solder.
 export async function enregistrerPaiementCreance(params: {
   userId: string;
   creanceId: string;

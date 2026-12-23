@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { View, Pressable, ScrollView, StyleSheet, Modal } from "react-native";
+import { View, Pressable, ScrollView, StyleSheet, Modal, KeyboardAvoidingView } from "react-native";
 import { Text, TextInput } from "@/components/Texte";
 import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/lib/theme/ThemeProvider";
@@ -42,6 +42,7 @@ export function PanneauFiltre({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onFermer}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Pressable style={styles.fond} onPress={onFermer}>
         <Pressable style={[styles.feuille, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={(e) => e.stopPropagation()}>
           <View style={styles.entete}>
@@ -51,7 +52,7 @@ export function PanneauFiltre({
             </Pressable>
           </View>
 
-          <ScrollView style={{ maxHeight: 420 }}>
+          <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
             {config.tri && (
               <Section titre={t("filtre_trier_par", langue)}>
                 <View style={styles.puces}>
@@ -150,6 +151,7 @@ export function PanneauFiltre({
           </View>
         </Pressable>
       </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

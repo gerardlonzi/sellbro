@@ -11,12 +11,15 @@ import { afficherPaywall } from "@/lib/trial/paywall";
 import { database } from "@/lib/database";
 import { Q } from "@nozbe/watermelondb";
 import { EnteteEcran, Badge } from "@/components/UI";
-import { genererFacturePdf } from "@/lib/export/genererPdf";
+import { genererFacturePdf, genererFichierFacturePdf } from "@/lib/export/genererPdf";
+import { envoyerSurWhatsapp } from "@/lib/whatsapp/envoyer";
+import { useToast } from "@/lib/toast/ToastProvider";
 
 export default function DetailFacture() {
   const { colors } = useTheme();
   const { langue } = useLangue();
   const { formater } = useCurrency();
+  const { showToast } = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [facture, setFacture] = useState<any>(null);
   const [lignes, setLignes] = useState<any[]>([]);
@@ -55,6 +58,13 @@ export default function DetailFacture() {
 
   async function imprimer() {
     await genererFacturePdf(facture, lignes, langue, false);
+  }
+
+  async function envoyerWhatsapp() {
+    if (!facture.clientTelephone) { showToast(langue === "fr" ? "Aucun numéro pour ce client. Ajoutez-le sur sa fiche." : "No phone number for this customer.", "error"); return; }
+    const uri = await genererFichierFacturePdf(facture, lignes, langue);
+    const ok = await envoyerSurWhatsapp({ telephone: facture.clientTelephone, pdfUri: uri, message: `${t("factures_titre", langue)} ${facture.numero} — ${(facture.total || 0).toLocaleString("fr-FR")} F` });
+    if (!ok) showToast(t("recu_whatsapp_indisponible" as any, langue) as string, "error");
   }
 
   async function exporter() {
@@ -105,6 +115,9 @@ export default function DetailFacture() {
         <Pressable onPress={imprimer} style={[styles.bouton, { backgroundColor: colors.accent }]}>
           <Feather name="printer" size={15} color="#fff" />
           <Text style={{ color: "#fff", fontSize: 13, fontWeight: "600" }}>{t("vente_imprimer", langue)}</Text>
+        </Pressable>
+        <Pressable onPress={envoyerWhatsapp} style={[styles.boutonExport, { backgroundColor: "#25D366" }]} accessibilityLabel="WhatsApp">
+          <Feather name="send" size={15} color="#fff" />
         </Pressable>
         <Pressable onPress={exporter} style={[styles.boutonExport, { borderColor: colors.border, borderWidth: 1 }]}>
           <Feather name="download" size={15} color={colors.textPrimary} />

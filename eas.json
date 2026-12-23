@@ -1,0 +1,9 @@
+{
+  "cli": { "version": ">= 12.0.0", "appVersionSource": "local" },
+  "build": {
+    "production": {"node": "22.11.0", "android": { "buildType": "app-bundle" } },
+    "preview": { "distribution": "internal", "android": { "gradleCommand": ":app:assembleRelease -x lintVitalRelease","buildType": "apk" } }
+  },
+  "submit": { "production": {} }
+  
+}

@@ -2,16 +2,14 @@ import { database } from "@/lib/database";
 import { synchroniserPourUtilisateurCourant } from "@/lib/database/sync";
 import { enregistrerActivite } from "@/lib/audit/journal";
 
-// Service métier UNIQUE de création de dépense : utilisé par l'écran
-// « Nouvelle dépense » ET par le scanner de factures.
 export async function creerDepense(params: {
   userId: string;
   categorie: string;
   description?: string;
   montant: number;
-  donnees?: Record<string, unknown>; // fournisseur, produit lié, champs perso…
+  donnees?: Record<string, unknown>;
   descriptionAudit?: string;
-  // Date de la pièce (scanner : date lue sur la facture). Défaut : maintenant.
+
   date?: Date;
 }): Promise<void> {
   await database.write(async () => {

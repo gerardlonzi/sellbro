@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Pressable, StyleSheet, Alert, ActivityIndicator } from "react-native";
+import { View, Pressable, ScrollView, StyleSheet, Alert, ActivityIndicator } from "react-native";
 import { Text } from "@/components/Texte";
 import { router, useLocalSearchParams } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -40,8 +40,7 @@ export default function DetailTransaction() {
   async function charger() {
     setChargement(true);
     const v = (await database.get("ventes").find(id)) as any;
-    // Toutes les lignes de la même transaction : le reçu couvre tout le panier,
-    // pas seulement la ligne touchée.
+
     let transactionId: string | null = null;
     try { transactionId = JSON.parse(v.donneesSupplementairesJson || "{}").transactionId ?? null; } catch {}
     if (transactionId) {
@@ -107,13 +106,12 @@ export default function DetailTransaction() {
     );
   }
 
-  // Le total affiché couvre TOUTE la transaction (toutes les lignes du panier),
-  // pas seulement la ligne touchée — sinon le reçu et l'écran ne concordent pas.
   const total = lignesTransaction.length > 0
     ? lignesTransaction.reduce((s, l) => s + l.quantite * l.prixUnitaire, 0)
     : vente.quantite * vente.prix_unitaire;
+  const nbArticles = lignesTransaction.reduce((s, l) => s + l.quantite, 0);
+  const iconeSource = vente.source === "vocal" ? "mic" : vente.source === "scan" ? "camera" : "edit-3";
 
-  // Partage le reçu de la transaction au client (format ticket 80 mm).
   async function partagerRecu() {
     if (enregistrement) return;
     setEnregistrement(true);
@@ -125,63 +123,79 @@ export default function DetailTransaction() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background, padding: 16, paddingTop: 50 }}>
-      <EnteteEcran titre={t("commandes_titre", langue)} onRetour={() => router.back()} />
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView contentContainerStyle={{ padding: 18, paddingTop: 50, paddingBottom: 24 }}>
+        <EnteteEcran titre={t("commandes_titre", langue)} onRetour={() => router.back()} />
 
-      <View style={{ alignItems: "center", paddingVertical: 16 }}>
-        <Text style={{ fontSize: 26, fontWeight: "700", color: colors.textPrimary }}>{formater(total)}</Text>
-        <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4 }}>
-          {new Date(vente.created_at).toLocaleString(langue === "fr" ? "fr-FR" : "en-US")}
-        </Text>
-      </View>
+        <View style={[styles.hero, { backgroundColor: colors.accentBg }]}>
+          <View style={[styles.iconeHero, { backgroundColor: colors.accent }]}>
+            <Feather name={iconeSource} size={18} color="#fff" />
+          </View>
+          <Text style={{ fontSize: 30, fontWeight: "800", color: colors.accent, marginTop: 12 }}>{formater(total)}</Text>
+          <Text style={{ fontSize: 12.5, color: colors.textSecondary, marginTop: 4 }}>
+            {new Date(vente.created_at).toLocaleString(langue === "fr" ? "fr-FR" : "en-US", { dateStyle: "medium", timeStyle: "short" })}
+          </Text>
+        </View>
 
-      <View style={[styles.carte, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Ligne label={t("x_produit", langue)} valeur={vente.produit_nom ?? "—"} colors={colors} />
-        <Ligne label={t("nouvelle_creance_montant", langue)} valeur={`${vente.quantite} × ${formater(vente.prix_unitaire)}`} colors={colors} />
-        <Ligne label={t("nouvelle_creance_personne", langue)} valeur={vente.client_nom ?? "—"} colors={colors} dernier />
-      </View>
+        <Text style={[styles.titreSection, { color: colors.textMuted }]}>{t("x_articles", langue)} · {nbArticles}</Text>
+        <View style={[styles.groupe, { borderTopColor: colors.border }]}>
+          {lignesTransaction.map((l, i) => (
+            <View key={`${l.nom}-${i}`} style={[styles.ligneArticle, { borderBottomColor: colors.border }]}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={2} style={{ color: colors.textPrimary, fontSize: 14, fontWeight: "600" }}>{l.nom}</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }}>{l.quantite} × {formater(l.prixUnitaire)}</Text>
+              </View>
+              <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: "700", marginLeft: 12 }}>{formater(l.quantite * l.prixUnitaire)}</Text>
+            </View>
+          ))}
+          <View style={styles.ligneTotal}>
+            <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "800" }}>{t("x_total", langue)}</Text>
+            <Text style={{ color: colors.accent, fontSize: 16, fontWeight: "800" }}>{formater(total)}</Text>
+          </View>
+        </View>
 
-      <View style={[styles.carte, { backgroundColor: colors.surface, borderColor: colors.border, marginTop: 12 }]}>
-        <Ligne label={t("x_paiement", langue)} valeur={vente.mode_paiement ?? "—"} colors={colors} />
-        <Ligne
-          label={t("x_source", langue)}
-          valeur=""
-          colors={colors}
-          icone={vente.source === "vocal" ? "mic" : vente.source === "scan" ? "camera" : "edit-3"}
-          dernier
-        />
-      </View>
+        <Text style={[styles.titreSection, { color: colors.textMuted, marginTop: 22 }]}>{t("x_details", langue)}</Text>
+        <View style={[styles.groupe, { borderTopColor: colors.border }]}>
+          <Ligne label={t("nouvelle_creance_personne", langue)} valeur={vente.client_nom ?? "—"} colors={colors} />
+          {vente.client_telephone ? <Ligne label={t("x_telephone", langue)} valeur={vente.client_telephone} colors={colors} /> : null}
+          <Ligne label={t("x_paiement", langue)} valeur={vente.mode_paiement ?? "—"} colors={colors} />
+          <Ligne label={t("x_source", langue)} valeur="" icone={iconeSource} colors={colors} />
+        </View>
 
-      <View style={{ flexDirection: "row", gap: 10, marginTop: 24 }}>
-        {/* Reçu : génère le ticket PDF et ouvre la feuille de partage
-            (WhatsApp, SMS, imprimante thermique…). */}
-        <Pressable style={[styles.boutonAction, { backgroundColor: colors.accent }]} onPress={partagerRecu} disabled={enregistrement}>
-          <Feather name="share-2" size={15} color="#fff" />
-          <Text style={{ color: "#fff", fontSize: 13, fontWeight: "600" }}>{t("recu_partager", langue)}</Text>
-        </Pressable>
-        <Pressable style={[styles.boutonAction, { backgroundColor: colors.dangerBg }]} onPress={supprimer}>
-          <Feather name="trash-2" size={15} color={colors.danger} />
-          <Text style={{ color: colors.danger, fontSize: 13 }}>{t("categories_supprimer_confirmer", langue)}</Text>
-        </Pressable>
-      </View>
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 26 }}>
+          <Pressable style={[styles.boutonAction, { backgroundColor: colors.accent }]} onPress={partagerRecu} disabled={enregistrement}>
+            <Feather name="share-2" size={15} color="#fff" />
+            <Text style={{ color: "#fff", fontSize: 13.5, fontWeight: "700" }}>{t("recu_partager", langue)}</Text>
+          </Pressable>
+          <Pressable style={[styles.boutonAction, { backgroundColor: colors.dangerBg }]} onPress={supprimer}>
+            <Feather name="trash-2" size={15} color={colors.danger} />
+            <Text style={{ color: colors.danger, fontSize: 13.5, fontWeight: "600" }}>{t("categories_supprimer_confirmer", langue)}</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
     </View>
   );
 }
 
-function Ligne({ label, valeur, colors, icone, dernier }: any) {
+function Ligne({ label, valeur, colors, icone }: any) {
   return (
-    <View style={[styles.ligne, !dernier && { borderBottomWidth: 1, borderBottomColor: colors.border }]}>
-      <Text style={{ fontSize: 13, color: colors.textSecondary }}>{label}</Text>
+    <View style={[styles.ligne, { borderBottomColor: colors.border }]}>
+      <Text style={{ fontSize: 13.5, color: colors.textSecondary }}>{label}</Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        {icone && <Feather name={icone} size={13} color={colors.textMuted} />}
-        <Text style={{ fontSize: 13, fontWeight: "500", color: colors.textPrimary }}>{valeur}</Text>
+        {icone && <Feather name={icone} size={14} color={colors.textMuted} />}
+        <Text style={{ fontSize: 13.5, fontWeight: "600", color: colors.textPrimary }}>{valeur}</Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  carte: { borderWidth: 1, borderRadius: 12, padding: 16 },
-  ligne: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 10 },
-  boutonAction: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12, borderRadius: 8 },
+  hero: { borderRadius: 20, alignItems: "center", paddingVertical: 22, marginTop: 6, marginBottom: 24 },
+  iconeHero: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  titreSection: { fontSize: 11, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase", marginBottom: 6 },
+  groupe: { borderTopWidth: StyleSheet.hairlineWidth },
+  ligneArticle: { flexDirection: "row", alignItems: "center", paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth },
+  ligneTotal: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 14 },
+  ligne: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth },
+  boutonAction: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 14, borderRadius: 12 },
 });

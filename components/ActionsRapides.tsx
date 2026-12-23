@@ -12,9 +12,6 @@ import { useAccesIA } from "@/lib/ia/useAccesIA";
 import { peutEcrire } from "@/lib/trial/gate";
 import { afficherPaywall } from "@/lib/trial/paywall";
 
-// Rangée d'actions rapides en tête de l'accueil : vente, scan de facture,
-// vente vocale, nouveau produit. Les deux outils IA portent un cadenas quand
-// le compte n'y a pas accès (l'écran cible ouvre alors le paywall).
 export function ActionsRapides() {
   const { colors } = useTheme();
   const { langue } = useLangue();

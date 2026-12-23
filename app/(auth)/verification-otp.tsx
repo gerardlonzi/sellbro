@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable } from "react-native";
+import { Pressable, Image, View } from "react-native";
 import { Text } from "@/components/Texte";
 import { EcranAuth, ChampAuth, ChampCode } from "@/components/EcranAuth";
 import { BoutonPrimaire } from "@/components/UI";
@@ -28,9 +28,6 @@ export default function VerificationOtp() {
   const [modeModification, setModeModification] = useState(false);
   const [nouvelEmail, setNouvelEmail] = useState("");
 
-  // Si l'email n'a pas été transmis par la route (redémarrage / deep link),
-  // on le récupère depuis le stockage local pour pouvoir continuer la
-  // vérification en cours.
   useEffect(() => {
     if (email) return;
     (async () => {
@@ -97,7 +94,15 @@ export default function VerificationOtp() {
   }, [secondes]);
 
   return (
-    <EcranAuth titre={t("otp_titre", langue)} sousTitre={t("otp_sous_titre", langue)(email)}>
+    <EcranAuth titre={t("otp_titre", langue)} sousTitre={t("otp_sous_titre", langue)(email)} enTete={
+      <View style={{ alignItems: "center", marginBottom: 14 }}>
+        <Image
+          source={require("../../assets/logo-mark.png")}
+          style={{ width: 72, height: 72 }}
+          resizeMode="contain"
+        />
+      </View>
+    }>
       {modeModification ? (
         <>
           <ChampAuth
